@@ -25,8 +25,17 @@
       "id": "iraq_grade_4",
       "title": "الرابع الابتدائي",
       "subjects": ["الإسلامية", "القراءة", "القواعد", "الرياضيات", "العلوم", "الاجتماعيات", "الإنكليزي"],
-      "source": "https://mlazemna.com/4bpr19/"
+      "source": "https://mlazemna.com/4bpr19/",
+      "offlineBooks": [
+        {
+          "subject": "القراءة",
+          "title": "القراءة العربية للصف الرابع الابتدائي",
+          "asset": "./curriculum/grade4/reading-arabic-grade4.pdf",
+          "pages": 148,
+          "status": "bundled"
+        }
+      ]
     }
   ],
-  "offlineNote": "يُضاف محتوى الكتب أوفلاين بعد استيراد ملفات PDF المصرح بها من المستخدم."
+  "offlineNote": "كتاب القراءة العربية للرابع الابتدائي مضمّن أوفلاين. تُضاف بقية الكتب بعد استيراد ملفات PDF المصرح بها من المستخدم."
 }

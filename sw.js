@@ -1,8 +1,9 @@
-const CACHE_NAME = 'murajaati-v3-offline';
+const CACHE_NAME = 'murajaati-v4-offline';
 const APP_SHELL = [
   './', './index.html', './manifest.json', './icon-192.png', './icon-512.png',
   './quran-data.json', './curriculum-iraq.json', './vendor/tailwindcss.js', './vendor/lucide.min.js',
-  './vendor/pdf.min.js', './vendor/pdf.worker.min.js'
+  './vendor/pdf.min.js', './vendor/pdf.worker.min.js',
+  './curriculum/grade4/reading-arabic-grade4.pdf'
 ];
 
 self.addEventListener('install', event => {

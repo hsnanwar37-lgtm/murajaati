@@ -804,6 +804,41 @@
     }
 
     let state = loadState();
+
+    // كتاب القراءة للصف الرابع المرفوع من المستخدم: مضمّن ضمن حزمة التطبيق
+    // حتى يفتح مباشرة دون إنترنت، مع عدم وضع محتوى OCR غير موثوق داخل البطاقات.
+    const BUNDLED_GRADE4_READING = {
+      id: 'iraq_grade4_reading_arabic',
+      name: 'القراءة العربية — الرابع الابتدائي',
+      size: '7.1 MB',
+      type: 'pdf',
+      pages: 148,
+      sourceUrl: './curriculum/grade4/reading-arabic-grade4.pdf',
+      bundled: true,
+      grade: 'الرابع الابتدائي',
+      subject: 'القراءة'
+    };
+
+    function ensureBundledCurriculumContent() {
+      if (!state.files.some(f => f.id === BUNDLED_GRADE4_READING.id)) {
+        state.files.push({ ...BUNDLED_GRADE4_READING });
+      }
+      const seedCards = [
+        ['grade4_reading_title', 'ما عنوان الكتاب المدمج في منهج الرابع الابتدائي؟', 'القراءة العربية للصف الرابع الابتدائي.'],
+        ['grade4_reading_goal_1', 'اذكر هدفاً من أهداف كتاب القراءة العربية للصف الرابع.', 'تنمية قدرة التلاميذ على اكتساب مهارات الاستماع والتحدث.'],
+        ['grade4_reading_goal_2', 'ما المهارة القرائية التي يدرّب عليها الكتاب بحسب المقدمة؟', 'القراءة الجهرية وحسن الإلقاء، مع تعويد التلاميذ على القراءة والفهم والاستيعاب.'],
+        ['grade4_reading_lesson_1', 'ما عنوان الدرس الظاهر في بداية كتاب القراءة؟', 'من هدي القرآن الكريم.'],
+        ['grade4_reading_lesson_2', 'ما موضوع درس «من هدي القرآن الكريم»؟', 'برّ الوالدين والإحسان إليهما وخفض جناح الرحمة لهما.']
+      ];
+      seedCards.forEach(([id, front, back]) => {
+        if (!state.cards.some(c => c.id === id)) {
+          state.cards.push({ id, deckId: 'files', front, back, due: true });
+        }
+      });
+      saveState();
+    }
+
+    ensureBundledCurriculumContent();
     let toastTimer = null;
 
     function showToast(msg) {
@@ -1877,7 +1912,7 @@
 
       // Files section
       const activeFile = state.files.find(f => f.id === state.selectedFileId) || state.files[0];
-      const activePdfUrl = activeFile && activeFile.type === 'pdf' ? (pdfBlobUrlCache[activeFile.id] || activeFile.blobUrl || null) : null;
+      const activePdfUrl = activeFile && activeFile.type === 'pdf' ? (pdfBlobUrlCache[activeFile.id] || activeFile.blobUrl || activeFile.sourceUrl || null) : null;
 
       return `
         ${sectionTabs}
@@ -1919,7 +1954,7 @@
                   <div class="min-w-0">
                     <div class="text-xs sm:text-sm font-bold truncate">${escapeHtml(f.name)}</div>
                     <div class="text-[11px] ${c.muted}">
-                      ${escapeHtml(f.size)}${f.pages ? ` • ${f.pages} صفحة` : ''}${f.type === 'pdf' ? ' • محفوظ محلياً' : ''}
+                      ${escapeHtml(f.size)}${f.pages ? ` • ${f.pages} صفحة` : ''}${f.type === 'pdf' ? (f.bundled ? ' • مضمّن للعمل أوفلاين' : ' • محفوظ محلياً') : ''}
                     </div>
                   </div>
                 </button>
@@ -1936,7 +1971,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 pb-3">
                   <div class="min-w-0">
                     <h3 class="text-sm sm:text-base font-extrabold truncate">${escapeHtml(activeFile.name)}</h3>
-                    <p class="text-[11px] ${c.muted}">${activeFile.type === 'pdf' ? 'كتاب PDF محفوظ في ذاكرة الجهاز' : 'ملف نصي'}</p>
+                    <p class="text-[11px] ${c.muted}">${activeFile.type === 'pdf' ? (activeFile.bundled ? 'كتاب منهجي مضمّن داخل التطبيق — يعمل بدون إنترنت' : 'كتاب PDF محفوظ في ذاكرة الجهاز') : 'ملف نصي'}</p>
                   </div>
                   <div class="flex flex-wrap items-center gap-2">
                     ${activeFile.type === 'pdf' ? `
@@ -2753,6 +2788,11 @@
       document.querySelectorAll('[data-del-file]').forEach(btn => {
         btn.addEventListener('click', async () => {
           const id = btn.dataset.delFile;
+          const targetFile = state.files.find(f => f.id === id);
+          if (targetFile && targetFile.bundled) {
+            showToast('هذا الكتاب مضمّن ضمن التطبيق ولا يحتاج إلى تنزيل');
+            return;
+          }
           await deletePdfBlobFromDB(id);
           state.files = state.files.filter(f => f.id !== id);
           if (state.selectedFileId === id) state.selectedFileId = state.files[0] ? state.files[0].id : null;
