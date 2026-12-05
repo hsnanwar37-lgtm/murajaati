@@ -804,6 +804,46 @@
         .replace(/"/g, '&quot;');
     }
 
+    function safeImportedString(value, maxLength = 120000) {
+      return typeof value === 'string' ? value.slice(0, maxLength) : '';
+    }
+
+    function sanitizeImportedBackup(data) {
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        throw new Error('Invalid backup shape');
+      }
+      const safeId = (value, fallback) => {
+        const id = safeImportedString(value, 120).trim();
+        return id || fallback;
+      };
+      const books = Array.isArray(data.books) ? data.books.slice(0, 200).map((book, index) => ({
+        id: safeId(book && book.id, `book_import_${Date.now()}_${index}`),
+        title: safeImportedString(book && book.title, 200).trim() || 'كتاب مستورد',
+        category: safeImportedString(book && book.category, 120).trim() || 'عام',
+        content: safeImportedString(book && book.content)
+      })) : [];
+      const cards = Array.isArray(data.cards) ? data.cards.slice(0, 1000).map((card, index) => ({
+        id: safeId(card && card.id, `card_import_${Date.now()}_${index}`),
+        deckId: safeId(card && card.deckId, 'books'),
+        front: safeImportedString(card && card.front, 2000),
+        back: safeImportedString(card && card.back, 2000),
+        due: Boolean(card && card.due),
+        interval: Number.isFinite(card && card.interval) ? Math.max(0, Number(card.interval)) : 0,
+        dueAt: typeof (card && card.dueAt) === 'number' ? card.dueAt : null
+      })).filter(card => card.front.trim() && card.back.trim()) : [];
+      const decks = Array.isArray(data.decks) ? data.decks.slice(0, 50).map((deck, index) => ({
+        id: safeId(deck && deck.id, `deck_import_${Date.now()}_${index}`),
+        title: safeImportedString(deck && deck.title, 120).trim() || 'مجموعة مستوردة'
+      })) : [];
+      return {
+        appName: safeImportedString(data.appName, 24).trim(),
+        books,
+        cards,
+        decks,
+        dailyGoal: Number.isFinite(data.dailyGoal) ? Math.min(999, Math.max(1, Math.floor(Number(data.dailyGoal)))) : null
+      };
+    }
+
     function applyThemeVariables() {
       const palette = PALETTES.find(p => p.id === state.colorId) || PALETTES[0];
       const root = document.documentElement;
@@ -1392,7 +1432,7 @@
               const deckDue = deckCards.filter(x => x.due).length;
               const deckPct = deckCards.length ? Math.round(((deckCards.length - deckDue) / deckCards.length) * 100) : 0;
               return `
-                <button type="button" data-open-deck="${deck.id}" class="tap-card w-full text-right rounded-2xl border ${c.surface} p-4 space-y-3">
+              <button type="button" data-open-deck="${escapeHtml(deck.id)}" class="tap-card w-full text-right rounded-2xl border ${c.surface} p-4 space-y-3">
                   <div class="flex items-center justify-between gap-2">
                     <div class="text-sm font-extrabold">${escapeHtml(deck.title)}</div>
                     <span class="text-[11px] font-bold px-2.5 py-1 rounded-full ${deckDue > 0 ? 'accent-soft-bg accent-text' : 'bg-emerald-500/15 text-emerald-600'}">
@@ -1628,7 +1668,7 @@
             <div class="lg:col-span-5 space-y-2.5">
               <h3 class="text-sm font-extrabold">كتبي وملخصاتي (${state.books.length})</h3>
               ${state.books.map(b => `
-                <button type="button" data-select-book="${b.id}" class="w-full text-right rounded-2xl border p-3.5 transition ${activeBook && activeBook.id === b.id ? 'accent-border accent-soft-bg' : c.surface}">
+                <button type="button" data-select-book="${escapeHtml(b.id)}" class="w-full text-right rounded-2xl border p-3.5 transition ${activeBook && activeBook.id === b.id ? 'accent-border accent-soft-bg' : c.surface}">
                   <div class="text-sm font-bold">${escapeHtml(b.title)}</div>
                   <div class="text-xs ${c.muted} mt-1">${escapeHtml(b.category)}</div>
                 </button>
@@ -1687,7 +1727,7 @@
           <!-- Kids Story Selector -->
           <div class="flex flex-wrap gap-2">
             ${(state.kidsStories || []).map(st => `
-              <button type="button" data-select-kids="${st.id}" class="px-3.5 py-2 text-xs sm:text-sm font-bold rounded-xl transition flex items-center gap-1.5 ${story && story.id === st.id ? 'bg-amber-500 text-white shadow-sm' : c.chipIdle}">
+              <button type="button" data-select-kids="${escapeHtml(st.id)}" class="px-3.5 py-2 text-xs sm:text-sm font-bold rounded-xl transition flex items-center gap-1.5 ${story && story.id === st.id ? 'bg-amber-500 text-white shadow-sm' : c.chipIdle}">
                 <span>${st.emoji || '📖'}</span>
                 <span>${escapeHtml(st.title)}</span>
               </button>
@@ -1809,7 +1849,7 @@
             </div>
             ${state.files.map(f => `
               <div class="rounded-2xl border p-3.5 flex items-center justify-between gap-2 transition ${activeFile && activeFile.id === f.id ? 'accent-border accent-soft-bg' : c.surface}">
-                <button type="button" data-select-file="${f.id}" class="flex items-center gap-2.5 text-right flex-1 min-w-0">
+                <button type="button" data-select-file="${escapeHtml(f.id)}" class="flex items-center gap-2.5 text-right flex-1 min-w-0">
                   <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${f.type === 'pdf' ? 'bg-rose-500/15 text-rose-600' : 'accent-soft-bg accent-text'}">
                     <i data-lucide="${f.type === 'pdf' ? 'book-text' : 'file-code'}" class="w-5 h-5"></i>
                   </div>
@@ -1820,7 +1860,7 @@
                     </div>
                   </div>
                 </button>
-                <button type="button" data-del-file="${f.id}" class="p-1.5 text-slate-400 hover:text-rose-500 transition" title="حذف الملف">
+                <button type="button" data-del-file="${escapeHtml(f.id)}" class="p-1.5 text-slate-400 hover:text-rose-500 transition" title="حذف الملف">
                   <i data-lucide="trash-2" class="w-4 h-4"></i>
                 </button>
               </div>
@@ -2005,7 +2045,7 @@
         <div class="flex flex-wrap gap-2">
           <button type="button" data-filter-deck="all" class="filter-deck-btn px-3 py-1.5 text-xs font-bold rounded-xl transition ${state.activeDeckFilter === 'all' ? 'accent-bg text-white' : c.chipIdle}">الكل (${state.cards.length})</button>
           ${state.decks.map(d => `
-            <button type="button" data-filter-deck="${d.id}" class="filter-deck-btn px-3 py-1.5 text-xs font-bold rounded-xl transition ${state.activeDeckFilter === d.id ? 'accent-bg text-white' : c.chipIdle}">
+            <button type="button" data-filter-deck="${escapeHtml(d.id)}" class="filter-deck-btn px-3 py-1.5 text-xs font-bold rounded-xl transition ${state.activeDeckFilter === d.id ? 'accent-bg text-white' : c.chipIdle}">
               ${escapeHtml(d.title)}
             </button>
           `).join('')}
@@ -3074,12 +3114,13 @@
           const reader = new FileReader();
           reader.onload = ev => {
             try {
-              const data = JSON.parse(String(ev.target.result || '{}'));
-              if (Array.isArray(data.books)) state.books = data.books;
-              if (Array.isArray(data.cards)) state.cards = data.cards;
-              if (Array.isArray(data.decks)) state.decks = data.decks;
-              if (typeof data.appName === 'string' && data.appName.trim()) state.appName = data.appName.trim();
-              if (typeof data.dailyGoal === 'number' && data.dailyGoal > 0) state.dailyGoal = data.dailyGoal;
+              if (file.size > 5 * 1024 * 1024) throw new Error('Backup too large');
+              const data = sanitizeImportedBackup(JSON.parse(String(ev.target.result || '{}')));
+              if (data.books.length) state.books = data.books;
+              if (data.cards.length) state.cards = data.cards;
+              if (data.decks.length) state.decks = data.decks;
+              if (data.appName) state.appName = data.appName;
+              if (data.dailyGoal) state.dailyGoal = data.dailyGoal;
               saveState();
               render();
               showToast('تمت استعادة النسخة الاحتياطية بنجاح ✓');
