@@ -179,6 +179,38 @@
       { id: 'rose', name: 'وردي هادئ', hex: '#e11d48', dark: '#be123c', soft: '#fff1f2' }
     ];
 
+    const QURAN_CATALOG = [
+      [1,'الفاتحة',7,'مكية'],[2,'البقرة',286,'مدنية'],[3,'آل عمران',200,'مدنية'],[4,'النساء',176,'مدنية'],
+      [5,'المائدة',120,'مدنية'],[6,'الأنعام',165,'مكية'],[7,'الأعراف',206,'مكية'],[8,'الأنفال',75,'مدنية'],
+      [9,'التوبة',129,'مدنية'],[10,'يونس',109,'مكية'],[11,'هود',123,'مكية'],[12,'يوسف',111,'مكية'],
+      [13,'الرعد',43,'مدنية'],[14,'إبراهيم',52,'مكية'],[15,'الحجر',99,'مكية'],[16,'النحل',128,'مكية'],
+      [17,'الإسراء',111,'مكية'],[18,'الكهف',110,'مكية'],[19,'مريم',98,'مكية'],[20,'طه',135,'مكية'],
+      [21,'الأنبياء',112,'مكية'],[22,'الحج',78,'مدنية'],[23,'المؤمنون',118,'مكية'],[24,'النور',64,'مدنية'],
+      [25,'الفرقان',77,'مكية'],[26,'الشعراء',227,'مكية'],[27,'النمل',93,'مكية'],[28,'القصص',88,'مكية'],
+      [29,'العنكبوت',69,'مكية'],[30,'الروم',60,'مكية'],[31,'لقمان',34,'مكية'],[32,'السجدة',30,'مكية'],
+      [33,'الأحزاب',73,'مدنية'],[34,'سبأ',54,'مكية'],[35,'فاطر',45,'مكية'],[36,'يس',83,'مكية'],
+      [37,'الصافات',182,'مكية'],[38,'ص',88,'مكية'],[39,'الزمر',75,'مكية'],[40,'غافر',85,'مكية'],
+      [41,'فصلت',54,'مكية'],[42,'الشورى',53,'مكية'],[43,'الزخرف',89,'مكية'],[44,'الدخان',59,'مكية'],
+      [45,'الجاثية',37,'مكية'],[46,'الأحقاف',35,'مكية'],[47,'محمد',38,'مدنية'],[48,'الفتح',29,'مدنية'],
+      [49,'الحجرات',18,'مدنية'],[50,'ق',45,'مكية'],[51,'الذاريات',60,'مكية'],[52,'الطور',49,'مكية'],
+      [53,'النجم',62,'مكية'],[54,'القمر',55,'مكية'],[55,'الرحمن',78,'مدنية'],[56,'الواقعة',96,'مكية'],
+      [57,'الحديد',29,'مدنية'],[58,'المجادلة',22,'مدنية'],[59,'الحشر',24,'مدنية'],[60,'الممتحنة',13,'مدنية'],
+      [61,'الصف',14,'مدنية'],[62,'الجمعة',11,'مدنية'],[63,'المنافقون',11,'مدنية'],[64,'التغابن',18,'مدنية'],
+      [65,'الطلاق',12,'مدنية'],[66,'التحريم',12,'مدنية'],[67,'الملك',30,'مكية'],[68,'القلم',52,'مكية'],
+      [69,'الحاقة',52,'مكية'],[70,'المعارج',44,'مكية'],[71,'نوح',28,'مكية'],[72,'الجن',28,'مكية'],
+      [73,'المزمل',20,'مكية'],[74,'المدثر',56,'مكية'],[75,'القيامة',40,'مكية'],[76,'الإنسان',31,'مدنية'],
+      [77,'المرسلات',50,'مكية'],[78,'النبأ',40,'مكية'],[79,'النازعات',46,'مكية'],[80,'عبس',42,'مكية'],
+      [81,'التكوير',29,'مكية'],[82,'الانفطار',19,'مكية'],[83,'المطففين',36,'مكية'],[84,'الانشقاق',25,'مكية'],
+      [85,'البروج',22,'مكية'],[86,'الطارق',17,'مكية'],[87,'الأعلى',19,'مكية'],[88,'الغاشية',26,'مكية'],
+      [89,'الفجر',30,'مكية'],[90,'البلد',20,'مكية'],[91,'الشمس',15,'مكية'],[92,'الليل',21,'مكية'],
+      [93,'الضحى',11,'مكية'],[94,'الشرح',8,'مكية'],[95,'التين',8,'مكية'],[96,'العلق',19,'مكية'],
+      [97,'القدر',5,'مكية'],[98,'البينة',8,'مدنية'],[99,'الزلزلة',8,'مدنية'],[100,'العاديات',11,'مكية'],
+      [101,'القارعة',11,'مكية'],[102,'التكاثر',8,'مكية'],[103,'العصر',3,'مكية'],[104,'الهمزة',9,'مكية'],
+      [105,'الفيل',5,'مكية'],[106,'قريش',4,'مكية'],[107,'الماعون',7,'مكية'],[108,'الكوثر',3,'مكية'],
+      [109,'الكافرون',6,'مكية'],[110,'النصر',3,'مدنية'],[111,'المسد',5,'مكية'],[112,'الإخلاص',4,'مكية'],
+      [113,'الفلق',5,'مكية'],[114,'الناس',6,'مكية']
+    ];
+
     function defaultState() {
       return {
         appName: 'مراجعتي',
@@ -186,7 +218,13 @@
         theme: 'light',
         activeTab: 'home',
         librarySection: 'quran', // 'quran' | 'books' | 'files'
-        selectedSurahId: 'fatiha',
+        selectedSurahId: 'surah_1',
+        quranSearch: '',
+        quranLoading: false,
+        quranFullDownloading: false,
+        quranDownloadedNums: [1, 103, 108, 112],
+        quranRangeStart: 1,
+        quranRangeEnd: 15,
         quranHideMode: false,
         revealedAyahs: {},
         selectedBookId: null,
@@ -206,6 +244,9 @@
         voiceTranscript: '',
         quranReciteIdx: 0,
         quranCorrection: null, // { ayahNum, expected, spoken }
+        quranAutoReplyMode: true, // true = reciter replies with next ayah or corrects by voice!
+        quranTurnMode: 'alternate', // 'alternate' (آية لك وآية للقارئ) | 'correct_only' (يرد فقط عند الخطأ)
+        playingAyahKey: null,
         quizScore: 0,
         quizMistakes: [],
         quizOptions: [],
@@ -225,7 +266,7 @@
         ],
         surahs: [
           {
-            id: 'fatiha',
+            id: 'surah_1', number: 1,
             name: 'سورة الفاتحة',
             type: 'مكية',
             ayahs: [
@@ -239,7 +280,7 @@
             ]
           },
           {
-            id: 'ikhlas',
+            id: 'surah_112', number: 112,
             name: 'سورة الإخلاص',
             type: 'مكية',
             ayahs: [
@@ -250,7 +291,7 @@
             ]
           },
           {
-            id: 'asr',
+            id: 'surah_103', number: 103,
             name: 'سورة العصر',
             type: 'مكية',
             ayahs: [
@@ -260,7 +301,7 @@
             ]
           },
           {
-            id: 'kawthar',
+            id: 'surah_108', number: 108,
             name: 'سورة الكوثر',
             type: 'مكية',
             ayahs: [
@@ -336,21 +377,158 @@
     // ---------------- IndexedDB for Permanent Mobile PDF Storage ----------------
     const PDF_DB_NAME = 'MurajaatiPDFDB';
     const PDF_STORE_NAME = 'pdfs';
+    const QURAN_STORE_NAME = 'quran_surahs';
     const pdfBlobUrlCache = {};
+    const quranMemoryCache = {};
 
     function openPdfDB() {
       return new Promise((resolve, reject) => {
         if (!('indexedDB' in window)) return reject(new Error('IndexedDB unsupported'));
-        const req = indexedDB.open(PDF_DB_NAME, 1);
+        const req = indexedDB.open(PDF_DB_NAME, 2);
         req.onupgradeneeded = e => {
           const db = e.target.result;
           if (!db.objectStoreNames.contains(PDF_STORE_NAME)) {
             db.createObjectStore(PDF_STORE_NAME, { keyPath: 'id' });
           }
+          if (!db.objectStoreNames.contains(QURAN_STORE_NAME)) {
+            db.createObjectStore(QURAN_STORE_NAME, { keyPath: 'number' });
+          }
         };
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => reject(req.error);
       });
+    }
+
+    async function saveSurahToDB(surahObj) {
+      quranMemoryCache[surahObj.number] = surahObj;
+      try {
+        const db = await openPdfDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(QURAN_STORE_NAME, 'readwrite');
+          tx.objectStore(QURAN_STORE_NAME).put(surahObj);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (e) {}
+    }
+
+    async function loadAllSavedSurahsFromDB() {
+      try {
+        const db = await openPdfDB();
+        const items = await new Promise((resolve, reject) => {
+          const tx = db.transaction(QURAN_STORE_NAME, 'readonly');
+          const req = tx.objectStore(QURAN_STORE_NAME).getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => reject(req.error);
+        });
+        const nums = new Set(state.quranDownloadedNums || []);
+        for (const item of items) {
+          quranMemoryCache[item.number] = item;
+          nums.add(item.number);
+        }
+        state.quranDownloadedNums = Array.from(nums).sort((a, b) => a - b);
+        if (state.activeTab === 'library' && state.librarySection === 'quran') render();
+      } catch (e) {}
+    }
+
+    function getActiveSurahObj() {
+      const id = state.selectedSurahId || 'surah_1';
+      if (id.startsWith('surah_')) {
+        const num = Number(id.replace('surah_', ''));
+        if (quranMemoryCache[num]) return quranMemoryCache[num];
+      }
+      const inState = state.surahs.find(s => s.id === id);
+      if (inState) return inState;
+      return state.surahs[0];
+    }
+
+    async function fetchAndSelectSurah(num) {
+      stopVoiceListening(true); stopQuranAudio();
+      const id = 'surah_' + num;
+      state.selectedSurahId = id;
+      state.revealedAyahs = {};
+      state.quranReciteIdx = 0;
+      state.quranCorrection = null;
+
+      const existing = quranMemoryCache[num] || state.surahs.find(s => s.id === id || s.number === num);
+      if (existing && existing.ayahs && existing.ayahs.length) {
+        quranMemoryCache[num] = existing;
+        state.quranRangeStart = 1;
+        state.quranRangeEnd = Math.min(existing.ayahs.length, 15);
+        render();
+        return;
+      }
+
+      state.quranLoading = true;
+      render();
+      try {
+        const resp = await fetch(`https://api.alquran.cloud/v1/surah/${num}/quran-uthmani`);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const json = await resp.json();
+        const d = json.data;
+        const meta = QURAN_CATALOG.find(x => x[0] === num);
+        const surahObj = {
+          id,
+          number: num,
+          name: meta ? `سورة ${meta[1]}` : d.name,
+          type: meta ? meta[3] : (d.revelationType === 'Meccan' ? 'مكية' : 'مدنية'),
+          ayahs: (d.ayahs || []).map(a => a.text)
+        };
+        await saveSurahToDB(surahObj);
+        if (!state.quranDownloadedNums.includes(num)) {
+          state.quranDownloadedNums.push(num);
+          state.quranDownloadedNums.sort((a, b) => a - b);
+        }
+        state.quranRangeStart = 1;
+        state.quranRangeEnd = Math.min(surahObj.ayahs.length, 15);
+        saveState();
+        showToast(`تم تحميل وحفظ ${surahObj.name} على جهازك ✓`);
+      } catch (err) {
+        showToast('تعذر تحميل السورة — تأكد من الاتصال بالإنترنت');
+      } finally {
+        state.quranLoading = false;
+        render();
+      }
+    }
+
+    async function downloadEntireQuranOffline() {
+      if (state.quranFullDownloading) return;
+      state.quranFullDownloading = true;
+      render();
+      showToast('جاري تحميل المصحف الشريف كاملاً (114 سورة)...');
+      try {
+        const resp = await fetch('https://api.alquran.cloud/v1/quran/quran-uthmani');
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const json = await resp.json();
+        const list = (json.data && json.data.surahs) || [];
+        const db = await openPdfDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(QURAN_STORE_NAME, 'readwrite');
+          const store = tx.objectStore(QURAN_STORE_NAME);
+          for (const s of list) {
+            const meta = QURAN_CATALOG.find(x => x[0] === s.number);
+            const obj = {
+              id: 'surah_' + s.number,
+              number: s.number,
+              name: meta ? `سورة ${meta[1]}` : s.name,
+              type: meta ? meta[3] : (s.revelationType === 'Meccan' ? 'مكية' : 'مدنية'),
+              ayahs: (s.ayahs || []).map(a => a.text)
+            };
+            quranMemoryCache[s.number] = obj;
+            store.put(obj);
+          }
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => reject(tx.error);
+        });
+        state.quranDownloadedNums = QURAN_CATALOG.map(x => x[0]);
+        saveState();
+        showToast('ما شاء الله! تم حفظ القرآن الكريم كاملاً (114 سورة) للعمل بدون إنترنت ✓');
+      } catch (err) {
+        showToast('تعذر تحميل المصحف كاملاً — تأكد من الاتصال بالإنترنت وحاول مجدداً');
+      } finally {
+        state.quranFullDownloading = false;
+        render();
+      }
     }
 
     async function savePdfBlobToDB(id, blob) {
@@ -497,10 +675,10 @@
 
     function normalizeArabic(text) {
       return String(text || '')
-        .replace(/[\u064B-\u065F\u0670﴿﴾«».,،؟?!:()\[\]]/g, '')
-        .replace(/[أإآ]/g, 'ا')
+        .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640﴿﴾«».,،؟?!:()\[\]]/g, '')
+        .replace(/[أإآٱ]/g, 'ا')
         .replace(/ة/g, 'ه')
-        .replace(/ى/g, 'ي')
+        .replace(/[ىي]/g, 'ي')
         .replace(/\s+/g, ' ')
         .trim()
         .toLowerCase();
@@ -537,31 +715,39 @@
       return hits / targetWords.length;
     }
 
+    function getActiveSurahRange(surah) {
+      const total = surah ? surah.ayahs.length : 0;
+      const start = Math.max(0, Math.min(total - 1, (state.quranRangeStart || 1) - 1));
+      const end = Math.max(start, Math.min(total - 1, (state.quranRangeEnd || total) - 1));
+      return { start, end };
+    }
+
     function findNextUnrevealedAyah(surah) {
-      for (let i = 0; i < surah.ayahs.length; i++) {
+      const { start, end } = getActiveSurahRange(surah);
+      for (let i = start; i <= end; i++) {
         if (!state.revealedAyahs[`${surah.id}_${i}`]) return i;
       }
-      return surah.ayahs.length;
+      return end + 1;
     }
 
     function evaluateLiveQuranSpeech(spokenText, isFinalSegment) {
-      const surah = state.surahs.find(s => s.id === state.selectedSurahId) || state.surahs[0];
+      const surah = getActiveSurahObj();
       if (!surah) return;
 
       const normSpoken = normalizeArabic(spokenText);
       if (!normSpoken) return;
 
+      const { end } = getActiveSurahRange(surah);
       let idx = findNextUnrevealedAyah(surah);
       state.quranReciteIdx = idx;
-      if (idx >= surah.ayahs.length) return;
+      if (idx > end) return;
 
       let advanced = false;
-      // Check current ayah and allow seamless progression across consecutive ayahs
-      while (idx < surah.ayahs.length) {
+      while (idx <= end) {
         const ayahText = surah.ayahs[idx];
         const normAyah = normalizeArabic(ayahText);
         const ratio = computeWordMatchRatio(normSpoken, normAyah);
-        if (ratio >= 0.55) {
+        if (ratio >= 0.52) {
           state.revealedAyahs[`${surah.id}_${idx}`] = true;
           state.quranCorrection = null;
           idx++;
@@ -573,26 +759,47 @@
       }
 
       if (advanced) {
-        if (idx >= surah.ayahs.length) {
-          stopVoiceListening(true);
-          showToast(`ما شاء الله! أتممت تسميع ${surah.name} كاملة ✓`);
+        if (idx > end) {
+          stopVoiceListening(true); stopQuranAudio();
+          showToast(`ما شاء الله! أتممت تسميع المقطع من ${surah.name} ✓`);
+          render();
+          return;
+        }
+        // Interactive voice reply: reciter continues with the next ayah aloud!
+        if (state.quranAutoReplyMode && state.quranTurnMode === 'alternate' && idx <= end) {
+          const replyIdx = idx;
+          state.revealedAyahs[`${surah.id}_${replyIdx}`] = true;
+          state.quranReciteIdx = replyIdx + 1;
+          showToast(`القارئ يكمّل لك الآية (${replyIdx + 1})...`);
+          playQuranAyahAudio(surah, replyIdx, () => {
+            if (state.quranReciteIdx > end) {
+              stopVoiceListening(true); stopQuranAudio();
+              showToast(`ما شاء الله! أتممت تسميع المقطع من ${surah.name} ✓`);
+            }
+          });
+          return;
         }
         render();
         return;
       }
 
-      // Live auto-correction when the user finishes a phrase or speaks 3+ words that don't match the current ayah
+      // Live auto-correction when user misses/mixes the current ayah
       const spokenWords = normSpoken.split(' ').filter(Boolean);
       if (isFinalSegment && spokenWords.length >= 2) {
         const expectedAyah = surah.ayahs[idx];
         const ratio = computeWordMatchRatio(normSpoken, normalizeArabic(expectedAyah));
-        if (ratio < 0.55) {
+        if (ratio < 0.52) {
           state.quranCorrection = {
             ayahNum: idx + 1,
             expected: expectedAyah,
             spoken: spokenText
           };
-          render();
+          if (state.quranAutoReplyMode) {
+            showToast(`تلقين صوتي للآية (${idx + 1})...`);
+            playQuranAyahAudio(surah, idx);
+          } else {
+            render();
+          }
         }
       }
     }
@@ -612,7 +819,7 @@
 
       // Auto-confirm immediately when spoken answer matches strongly
       if (ratio >= 0.65) {
-        stopVoiceListening(true);
+        stopVoiceListening(true); stopQuranAudio();
         state.quizAnswered = true;
         state.quizLastCorrect = true;
         state.quizScore += 1;
@@ -716,12 +923,106 @@
       state.voiceTarget = target;
       state.voiceTranscript = '';
       if (target === 'quran') {
-        const surah = state.surahs.find(s => s.id === state.selectedSurahId) || state.surahs[0];
+        const surah = getActiveSurahObj();
         state.quranReciteIdx = surah ? findNextUnrevealedAyah(surah) : 0;
         state.quranCorrection = null;
       }
       render();
       launchRecognitionSession(target);
+    }
+
+    let quranAudioEl = null;
+
+    function getGlobalAyahNumber(surahNumber, ayahIdxZeroBased) {
+      if (!surahNumber || surahNumber < 1 || surahNumber > 114) return null;
+      let offset = 0;
+      for (const item of QURAN_CATALOG) {
+        if (item[0] === surahNumber) return offset + ayahIdxZeroBased + 1;
+        offset += item[2];
+      }
+      return null;
+    }
+
+    function stopQuranAudio() {
+      if (quranAudioEl) {
+        try {
+          quranAudioEl.pause();
+          quranAudioEl.currentTime = 0;
+        } catch (e) {}
+        quranAudioEl = null;
+      }
+      if (state.playingAyahKey) {
+        state.playingAyahKey = null;
+        render();
+      }
+    }
+
+    function playQuranAyahAudio(surahObj, ayahIdx, onFinished) {
+      stopQuranAudio();
+      const wasListeningQuran = state.isListening && state.voiceTarget === 'quran';
+      // Pause microphone while reciter speaks so mic doesn't hear reciter's voice
+      if (wasListeningQuran && activeRecognition) {
+        clearTimeout(restartTimer);
+        try { activeRecognition.onend = null; activeRecognition.stop(); } catch (e) {}
+        activeRecognition = null;
+      }
+
+      const key = `${surahObj.id}_${ayahIdx}`;
+      state.playingAyahKey = key;
+      render();
+
+      const resumeMicIfNeeded = () => {
+        state.playingAyahKey = null;
+        if (onFinished) onFinished();
+        if (wasListeningQuran && !userRequestedStop && state.isListening && state.voiceTarget === 'quran') {
+          clearTimeout(restartTimer);
+          restartTimer = setTimeout(() => {
+            if (!userRequestedStop && state.isListening && state.voiceTarget === 'quran') {
+              launchRecognitionSession('quran');
+            }
+          }, 220);
+        }
+        render();
+      };
+
+      const globalNum = getGlobalAyahNumber(surahObj.number, ayahIdx);
+      if (globalNum) {
+        const audio = new Audio(`https://cdn.islamic.network/quran/audio/128/ar.alafasy/${globalNum}.mp3`);
+        quranAudioEl = audio;
+        audio.onended = () => {
+          quranAudioEl = null;
+          resumeMicIfNeeded();
+        };
+        audio.onerror = () => {
+          quranAudioEl = null;
+          // Fallback to Arabic TTS if offline
+          speakArabicWithCallback(surahObj.ayahs[ayahIdx], resumeMicIfNeeded);
+        };
+        audio.play().catch(() => {
+          quranAudioEl = null;
+          speakArabicWithCallback(surahObj.ayahs[ayahIdx], resumeMicIfNeeded);
+        });
+      } else {
+        speakArabicWithCallback(surahObj.ayahs[ayahIdx], resumeMicIfNeeded);
+      }
+    }
+
+    function speakArabicWithCallback(text, onDone) {
+      if (!('speechSynthesis' in window)) {
+        if (onDone) onDone();
+        return;
+      }
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'ar-SA';
+        utter.rate = 0.9;
+        utter.onend = () => { if (onDone) onDone(); };
+        utter.onerror = () => { if (onDone) onDone(); };
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        if (onDone) onDone();
+      }
     }
 
     function speakArabic(text) {
@@ -829,7 +1130,7 @@
             </div>
             <div>
               <div class="text-sm font-extrabold">القرآن الكريم</div>
-              <div class="text-xs ${c.muted}">${state.surahs.length} سور جاهزة للحفظ</div>
+              <div class="text-xs ${c.muted}">المصحف كاملاً (114 سورة)</div>
             </div>
           </button>
           <button type="button" data-jump-lib="books" class="text-right rounded-2xl border ${c.surface} p-4 hover:border-emerald-500 transition flex items-center gap-3.5 shadow-sm">
@@ -921,30 +1222,69 @@
       `;
 
       if (state.librarySection === 'quran') {
-        const surah = state.surahs.find(s => s.id === state.selectedSurahId) || state.surahs[0];
+        const surah = getActiveSurahObj();
+        const qQuery = normalizeArabic(state.quranSearch);
+        const filteredCatalog = QURAN_CATALOG.filter(([num, name]) => {
+          if (!qQuery) return true;
+          return normalizeArabic(name).includes(qQuery) || String(num) === state.quranSearch.trim();
+        });
+        const downloadedSet = new Set(state.quranDownloadedNums || []);
+        const isAllOffline = downloadedSet.size >= 114;
+        const { start: rStart, end: rEnd } = surah ? getActiveSurahRange(surah) : { start: 0, end: 0 };
+
         return `
           ${sectionTabs}
 
-          <!-- Surah Selector -->
-          <div class="flex flex-wrap gap-2">
-            ${state.surahs.map(s => `
-              <button type="button" data-select-surah="${s.id}" class="px-3.5 py-2 text-xs sm:text-sm font-bold rounded-xl transition ${surah && s.id === surah.id ? 'accent-bg text-white shadow-sm' : c.chipIdle}">
-                ${escapeHtml(s.name)}
+          <!-- Full Quran Download & Search Header -->
+          <div class="rounded-2xl border ${c.surface} p-4 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
+              <div>
+                <h3 class="text-sm sm:text-base font-extrabold">المصحف الشريف كاملاً (114 سورة)</h3>
+                <p class="text-xs ${c.muted}">المحفوظ بجهازك للعمل بدون إنترنت: <strong class="accent-text">${downloadedSet.size} / 114 سورة</strong></p>
+              </div>
+              <button type="button" id="downloadFullQuranBtn" ${state.quranFullDownloading ? 'disabled' : ''} class="px-3.5 py-2 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shadow-sm ${isAllOffline ? 'bg-emerald-500/15 text-emerald-700' : 'text-white accent-bg'}">
+                <i data-lucide="${state.quranFullDownloading ? 'loader' : (isAllOffline ? 'check-circle-2' : 'download-cloud')}" class="w-4 h-4 ${state.quranFullDownloading ? 'animate-spin' : ''}"></i>
+                <span>${state.quranFullDownloading ? 'جاري تحميل 114 سورة...' : (isAllOffline ? 'المصحف محفوظ كاملاً ✓' : 'تحميل المصحف كاملاً (أوفلاين)')}</span>
               </button>
-            `).join('')}
+            </div>
+
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 ${c.muted} absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input id="quranSearchInput" type="text" value="${escapeHtml(state.quranSearch)}" placeholder="ابحث عن أي سورة بالاسم أو الرقم (مثلاً: الكهف، يس، البقرة، 18)..."
+                class="w-full pr-10 pl-3.5 py-2.5 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none" />
+            </div>
+
+            <!-- Scrollable 114 Surah Grid -->
+            <div class="max-h-44 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5 p-0.5">
+              ${filteredCatalog.map(([num, name, ayahCount]) => {
+                const isSelected = surah && (surah.number === num || surah.id === 'surah_' + num);
+                const isSaved = downloadedSet.has(num);
+                return `
+                  <button type="button" data-fetch-surah="${num}" class="text-right px-2.5 py-2 rounded-xl border text-xs transition flex items-center justify-between gap-1 ${isSelected ? 'accent-bg text-white border-transparent font-extrabold shadow-sm' : c.chipIdle}">
+                    <span class="truncate">${num}. ${escapeHtml(name)}</span>
+                    <span class="text-[10px] shrink-0 ${isSelected ? 'text-white/90' : (isSaved ? 'text-emerald-600 font-bold' : c.muted)}">${isSaved ? '✓' : ayahCount}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
           </div>
 
-          ${surah ? `
+          ${state.quranLoading ? `
+            <div class="rounded-2xl border ${c.surface} p-8 text-center space-y-2 shadow-sm">
+              <i data-lucide="loader" class="w-7 h-7 mx-auto accent-text animate-spin"></i>
+              <div class="text-sm font-bold">جاري تحميل آيات السورة بالرسم العثماني...</div>
+            </div>
+          ` : (surah ? `
             <div class="rounded-2xl border ${c.surface} p-5 shadow-sm space-y-4">
               <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/60 pb-3">
                 <div>
                   <h3 class="text-base sm:text-lg font-extrabold">${escapeHtml(surah.name)}</h3>
-                  <p class="text-xs ${c.muted}">${escapeHtml(surah.type)} • ${surah.ayahs.length} آيات</p>
+                  <p class="text-xs ${c.muted}">${escapeHtml(surah.type)} • ${surah.ayahs.length} آية</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                   <button type="button" id="toggleQuranHideBtn" class="px-3 py-1.5 text-xs font-bold rounded-xl border transition flex items-center gap-1.5 ${state.quranHideMode ? 'accent-bg text-white border-transparent' : c.chipIdle}">
                     <i data-lucide="${state.quranHideMode ? 'eye' : 'eye-off'}" class="w-4 h-4"></i>
-                    <span>${state.quranHideMode ? 'إظهار كل الآيات' : 'إخفاء للتسميع'}</span>
+                    <span>${state.quranHideMode ? 'إظهار الآيات' : 'إخفاء للتسميع'}</span>
                   </button>
                   <button type="button" id="quranVoiceReciteBtn" class="px-3 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 ${state.isListening && state.voiceTarget === 'quran' ? 'bg-rose-600 text-white mic-pulse' : 'bg-rose-500/15 text-rose-600 hover:bg-rose-500/25'}">
                     <i data-lucide="mic" class="w-4 h-4"></i>
@@ -952,18 +1292,46 @@
                   </button>
                   <button type="button" id="convertSurahToCardsBtn" class="px-3 py-1.5 text-xs font-bold text-white accent-bg rounded-xl transition flex items-center gap-1.5">
                     <i data-lucide="sparkles" class="w-4 h-4"></i>
-                    <span>تحويل لبطاقات اختبار</span>
+                    <span>تحويل لاختبار</span>
                   </button>
                 </div>
               </div>
 
-              ${state.quranHideMode ? `<p class="text-xs accent-text font-semibold">وضع التسميع مفعّل: اتلُ الآيات بالضغط على «تسميع صوتي» لتنكشف تلقائياً، أو اضغط على أي آية لكشفها.</p>` : ''}
+              ${surah.ayahs.length > 15 ? `
+                <div class="flex flex-wrap items-center gap-2 text-xs p-2.5 rounded-xl ${c.subtleBg}">
+                  <span class="font-bold">نطاق الورد الحالي:</span>
+                  <span>من آية</span>
+                  <input id="quranRangeStartInput" type="number" min="1" max="${surah.ayahs.length}" value="${rStart + 1}" class="w-16 px-2 py-1 rounded-lg border ${c.input} text-center font-bold" />
+                  <span>إلى آية</span>
+                  <input id="quranRangeEndInput" type="number" min="1" max="${surah.ayahs.length}" value="${rEnd + 1}" class="w-16 px-2 py-1 rounded-lg border ${c.input} text-center font-bold" />
+                  <button type="button" id="applyQuranRangeBtn" class="px-3 py-1 rounded-lg text-white accent-bg font-bold">تطبيق</button>
+                  <button type="button" id="showAllAyahsBtn" class="px-2.5 py-1 rounded-lg border ${c.chipIdle} font-semibold">كل السورة</button>
+                </div>
+              ` : ''}
+
+              <!-- Voice Reply / Reciter Mode Bar -->
+              <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200/60 ${c.subtleBg} text-xs">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="font-bold flex items-center gap-1">
+                    <i data-lucide="headphones" class="w-3.5 h-3.5 accent-text"></i>
+                    <span>الرد الصوتي (العفاسي):</span>
+                  </span>
+                  <button type="button" data-turn-mode="alternate" class="px-2.5 py-1 rounded-lg font-bold transition ${state.quranTurnMode === 'alternate' ? 'accent-bg text-white' : c.chipIdle}">يكمّل لي آية بآية</button>
+                  <button type="button" data-turn-mode="correct_only" class="px-2.5 py-1 rounded-lg font-bold transition ${state.quranTurnMode === 'correct_only' ? 'accent-bg text-white' : c.chipIdle}">يرد عند الخطأ فقط</button>
+                </div>
+                <button type="button" id="playNextAyahReplyBtn" class="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700 transition flex items-center gap-1">
+                  <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+                  <span>كمّل لي الآية التالية</span>
+                </button>
+              </div>
+
+              ${state.quranHideMode ? `<p class="text-xs accent-text font-semibold">وضع التسميع مفعّل: اقرأ آية بصوتك وسيتلو القارئ الآية التالية (أو يلقّنك عند الخطأ) ثم يرجع لك الميكروفون تلقائياً.</p>` : ''}
               ${state.isListening && state.voiceTarget === 'quran' ? `
                 <div class="rounded-xl bg-rose-500/10 border border-rose-500/30 p-3.5 text-xs text-rose-700 space-y-1.5">
                   <div class="flex items-center justify-between gap-2">
                     <span class="font-extrabold flex items-center gap-1.5">
                       <i data-lucide="mic" class="w-4 h-4 shrink-0"></i>
-                      <span>الاستماع المستمر مفعّل — اقرأ السورة كاملة بدون توقف</span>
+                      <span>الاستماع المستمر مفعّل — اقرأ المقطع بدون توقف</span>
                     </span>
                     <button type="button" id="stopQuranVoiceBtn" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-bold shrink-0">إيقاف</button>
                   </div>
@@ -983,13 +1351,14 @@
                       <span>استمع للآية</span>
                     </button>
                   </div>
-                  <div class="quran-text text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-relaxed">${escapeHtml(state.quranCorrection.expected)}</div>
-                  <div class="text-[11px] text-amber-700">أعد قراءة هذه الآية الآن لتنكشف تلقائياً وتكمل السورة.</div>
+                  <div class="quran-text text-base sm:text-lg font-bold leading-relaxed">${escapeHtml(state.quranCorrection.expected)}</div>
+                  <div class="text-[11px] text-amber-700">أعد قراءة هذه الآية الآن لتنكشف تلقائياً وتكمل التسميع.</div>
                 </div>
               ` : ''}
 
               <div class="space-y-2.5">
-                ${surah.ayahs.map((ayah, idx) => {
+                ${surah.ayahs.slice(rStart, rEnd + 1).map((ayah, offset) => {
+                  const idx = rStart + offset;
                   const key = `${surah.id}_${idx}`;
                   const wasMatched = !!state.revealedAyahs[key];
                   const isRevealed = !state.quranHideMode || wasMatched;
@@ -997,37 +1366,43 @@
                   const rowBorder = wasMatched && state.quranHideMode
                     ? 'border-emerald-500/60 bg-emerald-500/10'
                     : (isCurrentTarget ? 'border-2 border-rose-500/70 ' + c.subtleBg : 'border-slate-200/60 ' + c.subtleBg);
+                  const isPlayingThis = state.playingAyahKey === key;
                   return `
-                    <button type="button" data-reveal-ayah="${key}" class="w-full text-right rounded-xl border p-3.5 ${rowBorder} hover:border-emerald-500/60 transition flex items-start gap-3">
-                      <span class="w-7 h-7 rounded-full ${wasMatched && state.quranHideMode ? 'bg-emerald-600 text-white' : 'accent-soft-bg accent-text'} text-xs font-extrabold flex items-center justify-center shrink-0 mt-1">
-                        ${wasMatched && state.quranHideMode ? '✓' : (idx + 1)}
-                      </span>
-                      <span class="quran-text text-lg sm:text-xl flex-1 ${state.quranHideMode ? (isRevealed ? 'masked-ayah revealed' : 'masked-ayah') : ''}">
-                        ${escapeHtml(ayah)}
-                      </span>
-                    </button>
+                    <div class="w-full rounded-xl border p-3 ${rowBorder} ${isPlayingThis ? 'ring-2 ring-emerald-500' : ''} transition flex items-start gap-2.5">
+                      <button type="button" data-reveal-ayah="${key}" class="flex-1 text-right flex items-start gap-3 min-w-0">
+                        <span class="w-7 h-7 rounded-full ${wasMatched && state.quranHideMode ? 'bg-emerald-600 text-white' : 'accent-soft-bg accent-text'} text-xs font-extrabold flex items-center justify-center shrink-0 mt-1">
+                          ${wasMatched && state.quranHideMode ? '✓' : (idx + 1)}
+                        </span>
+                        <span class="quran-text text-lg sm:text-xl flex-1 ${state.quranHideMode ? (isRevealed ? 'masked-ayah revealed' : 'masked-ayah') : ''}">
+                          ${escapeHtml(ayah)}
+                        </span>
+                      </button>
+                      <button type="button" data-play-ayah="${idx}" class="p-2 rounded-lg shrink-0 mt-0.5 transition ${isPlayingThis ? 'bg-emerald-600 text-white' : 'accent-soft-bg accent-text hover:opacity-80'}" title="استمع للآية بصوت القارئ">
+                        <i data-lucide="${isPlayingThis ? 'square' : 'volume-2'}" class="w-4 h-4"></i>
+                      </button>
+                    </div>
                   `;
                 }).join('')}
               </div>
             </div>
-          ` : ''}
+          ` : '')}
 
-          <!-- Add Custom Surah / Quran Passage -->
+          <!-- Add Custom Passage -->
           <form id="addSurahForm" class="rounded-2xl border ${c.surface} p-5 shadow-sm space-y-3">
             <h3 class="text-sm font-extrabold flex items-center gap-2">
               <i data-lucide="plus-circle" class="w-4 h-4 accent-text"></i>
-              <span>إضافة سورة أو ورد قرآني جديد للحفظ</span>
+              <span>إضافة ورد أو مقطع حفظ مخصص</span>
             </h3>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <input id="newSurahName" type="text" placeholder="اسم السورة أو المقطع (مثلاً: سورة الضحى)"
+              <input id="newSurahName" type="text" placeholder="اسم المقطع (مثلاً: آية الكرسي / أذكار الصباح)"
                 class="sm:col-span-2 px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none" />
-              <input id="newSurahType" type="text" placeholder="مكية / مدنية / ورد يومي"
+              <input id="newSurahType" type="text" placeholder="ورد يومي / دعاء"
                 class="px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none" />
             </div>
-            <textarea id="newSurahAyahs" rows="4" placeholder="اكتب كل آية في سطر مستقل..."
+            <textarea id="newSurahAyahs" rows="3" placeholder="اكتب كل سطر أو آية في سطر مستقل..."
               class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none"></textarea>
             <button type="submit" class="px-5 py-2.5 text-xs sm:text-sm font-bold text-white accent-bg rounded-xl transition">
-              حفظ السورة في مكتبة القرآن
+              حفظ المقطع في مكتبة القرآن
             </button>
           </form>
         `;
@@ -1589,16 +1964,58 @@
       });
 
       // Quran listeners
-      document.querySelectorAll('[data-select-surah]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          stopVoiceListening(true);
-          state.selectedSurahId = btn.dataset.selectSurah;
-          state.revealedAyahs = {};
-          state.quranReciteIdx = 0;
-          state.quranCorrection = null;
+      const qSearchInp = document.getElementById('quranSearchInput');
+      if (qSearchInp) {
+        qSearchInp.addEventListener('input', e => {
+          state.quranSearch = e.target.value;
+          const pos = e.target.selectionStart;
           render();
+          const refreshed = document.getElementById('quranSearchInput');
+          if (refreshed) {
+            refreshed.focus();
+            refreshed.setSelectionRange(pos, pos);
+          }
+        });
+      }
+
+      document.querySelectorAll('[data-fetch-surah]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          fetchAndSelectSurah(Number(btn.dataset.fetchSurah));
         });
       });
+
+      const dlFullQuranBtn = document.getElementById('downloadFullQuranBtn');
+      if (dlFullQuranBtn) {
+        dlFullQuranBtn.addEventListener('click', () => downloadEntireQuranOffline());
+      }
+
+      const applyRangeBtn = document.getElementById('applyQuranRangeBtn');
+      if (applyRangeBtn) {
+        applyRangeBtn.addEventListener('click', () => {
+          const surah = getActiveSurahObj();
+          if (!surah) return;
+          const sVal = Math.max(1, Math.min(surah.ayahs.length, Number(document.getElementById('quranRangeStartInput').value) || 1));
+          const eVal = Math.max(sVal, Math.min(surah.ayahs.length, Number(document.getElementById('quranRangeEndInput').value) || surah.ayahs.length));
+          state.quranRangeStart = sVal;
+          state.quranRangeEnd = eVal;
+          state.revealedAyahs = {};
+          state.quranReciteIdx = sVal - 1;
+          state.quranCorrection = null;
+          render();
+          showToast(`تم تحديد الورد من الآية ${sVal} إلى ${eVal}`);
+        });
+      }
+
+      const showAllAyahsBtn = document.getElementById('showAllAyahsBtn');
+      if (showAllAyahsBtn) {
+        showAllAyahsBtn.addEventListener('click', () => {
+          const surah = getActiveSurahObj();
+          if (!surah) return;
+          state.quranRangeStart = 1;
+          state.quranRangeEnd = surah.ayahs.length;
+          render();
+        });
+      }
 
       const hideBtn = document.getElementById('toggleQuranHideBtn');
       if (hideBtn) {
@@ -1617,11 +2034,52 @@
       const speakCorrBtn = document.getElementById('speakCorrectionAyahBtn');
       if (speakCorrBtn) {
         speakCorrBtn.addEventListener('click', () => {
-          if (state.quranCorrection && state.quranCorrection.expected) {
-            speakArabic(state.quranCorrection.expected);
+          const surah = getActiveSurahObj();
+          if (surah && state.quranCorrection) {
+            playQuranAyahAudio(surah, state.quranCorrection.ayahNum - 1);
           }
         });
       }
+
+      document.querySelectorAll('[data-turn-mode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.quranTurnMode = btn.dataset.turnMode;
+          state.quranAutoReplyMode = true;
+          render();
+          showToast(state.quranTurnMode === 'alternate' ? 'وضع آية لك وآية للقارئ مفعّل ✓' : 'القارئ سيلقّنك صوتياً عند الخطأ فقط');
+        });
+      });
+
+      const playNextReplyBtn = document.getElementById('playNextAyahReplyBtn');
+      if (playNextReplyBtn) {
+        playNextReplyBtn.addEventListener('click', () => {
+          const surah = getActiveSurahObj();
+          if (!surah) return;
+          const { end } = getActiveSurahRange(surah);
+          const nextIdx = findNextUnrevealedAyah(surah);
+          if (nextIdx > end) {
+            showToast('أكملت كل آيات هذا المقطع ✓');
+            return;
+          }
+          state.revealedAyahs[`${surah.id}_${nextIdx}`] = true;
+          state.quranReciteIdx = nextIdx + 1;
+          playQuranAyahAudio(surah, nextIdx);
+        });
+      }
+
+      document.querySelectorAll('[data-play-ayah]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const surah = getActiveSurahObj();
+          if (!surah) return;
+          const idx = Number(btn.dataset.playAyah);
+          const key = `${surah.id}_${idx}`;
+          if (state.playingAyahKey === key) {
+            stopQuranAudio();
+          } else {
+            playQuranAyahAudio(surah, idx);
+          }
+        });
+      });
 
       const quranVoiceBtn = document.getElementById('quranVoiceReciteBtn');
       if (quranVoiceBtn) {
@@ -1662,13 +2120,14 @@
       const convertSurahBtn = document.getElementById('convertSurahToCardsBtn');
       if (convertSurahBtn) {
         convertSurahBtn.addEventListener('click', () => {
-          const surah = state.surahs.find(s => s.id === state.selectedSurahId) || state.surahs[0];
+          const surah = getActiveSurahObj();
           if (!surah || surah.ayahs.length < 2) {
             showToast('أضف آيتين على الأقل لتوليد بطاقات التسميع');
             return;
           }
           let added = 0;
-          for (let i = 0; i < surah.ayahs.length - 1; i++) {
+          const { start: cStart, end: cEnd } = getActiveSurahRange(surah);
+          for (let i = cStart; i < Math.min(cEnd, surah.ayahs.length - 1); i++) {
             const front = `أكمل من ${surah.name}: ﴿${surah.ayahs[i]} ۝ ...﴾`;
             const back = surah.ayahs[i + 1];
             if (!state.cards.some(x => x.front === front)) {
@@ -2188,7 +2647,7 @@
     // Static navigation listeners
     document.querySelectorAll('[data-tab]').forEach(btn => {
       btn.addEventListener('click', () => {
-        stopVoiceListening(true);
+        stopVoiceListening(true); stopQuranAudio();
         state.activeTab = btn.dataset.tab;
         state.flipped = false;
         render();
@@ -2204,6 +2663,7 @@
     window.addEventListener('DOMContentLoaded', () => {
       render();
       hydrateSavedPdfUrls();
+      loadAllSavedSurahsFromDB();
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('./sw.js').then(reg => {
           reg.update().catch(() => {});
