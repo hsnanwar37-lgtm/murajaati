@@ -1,0 +1,2759 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#059669" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="مراجعتي" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>مراجعتي — التطبيق التعليمي ومراجعة الحفظ</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    :root {
+      --accent: #059669;
+      --accent-soft: #ecfdf5;
+      --accent-dark: #047857;
+    }
+    body {
+      font-family: 'Segoe UI', 'Geeza Pro', 'SF Pro Arabic', Tahoma, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .accent-bg { background-color: var(--accent); }
+    .accent-bg:hover { background-color: var(--accent-dark); }
+    .accent-text { color: var(--accent); }
+    .accent-soft-bg { background-color: var(--accent-soft); }
+    .accent-border { border-color: var(--accent); }
+    .quran-text {
+      font-family: 'Amiri', 'Traditional Arabic', 'Geeza Pro', 'Segoe UI', serif;
+      line-height: 2.2;
+    }
+    .masked-ayah {
+      filter: blur(7px);
+      user-select: none;
+      transition: filter 0.2s ease;
+    }
+    .masked-ayah.revealed {
+      filter: blur(0);
+      user-select: text;
+    }
+    .mic-pulse {
+      animation: micPulse 1.2s ease-in-out infinite;
+    }
+    @keyframes micPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.45); }
+      50% { box-shadow: 0 0 0 10px rgba(225, 29, 72, 0); }
+    }
+    .toast-enter {
+      animation: slideUp 0.25s ease-out forwards;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translate(-50%, 14px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+  </style>
+</head>
+<body id="appBody" class="bg-slate-50 text-slate-900 min-h-screen transition-colors duration-200">
+  <div class="min-h-screen flex flex-col md:flex-row">
+    <!-- Desktop Sidebar Navigation -->
+    <aside id="desktopSidebar" class="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 md:right-0 border-l bg-white border-slate-200 z-30">
+      <div class="p-5 border-b border-slate-200/70 flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl accent-bg text-white flex items-center justify-center shadow-sm shrink-0">
+          <i data-lucide="book-open-check" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 id="sidebarAppName" class="font-extrabold text-base truncate">مراجعتي</h1>
+          <p class="text-[11px] text-slate-500">التعلم ومراجعة الحفظ</p>
+        </div>
+      </div>
+
+      <nav class="flex-1 p-3 space-y-1">
+        <button type="button" data-tab="home" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition">
+          <i data-lucide="home" class="w-5 h-5"></i>
+          <span>الرئيسية</span>
+        </button>
+        <button type="button" data-tab="library" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition">
+          <i data-lucide="library" class="w-5 h-5"></i>
+          <span>الكتب والملفات والقرآن</span>
+        </button>
+        <button type="button" data-tab="review" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-bold transition">
+          <span class="flex items-center gap-3">
+            <i data-lucide="layers" class="w-5 h-5"></i>
+            <span>المراجعة والاختبار</span>
+          </span>
+          <span id="sidebarDueBadge" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-rose-500 text-white">4</span>
+        </button>
+        <button type="button" data-tab="progress" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition">
+          <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+          <span>التقدم والجدول</span>
+        </button>
+        <button type="button" data-tab="settings" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition">
+          <i data-lucide="settings" class="w-5 h-5"></i>
+          <span>الإعدادات والمظهر</span>
+        </button>
+      </nav>
+
+      <div class="p-4 border-t border-slate-200/70">
+        <div class="rounded-xl accent-soft-bg p-3 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <i data-lucide="flame" class="w-5 h-5 text-amber-500"></i>
+            <div>
+              <div class="text-xs font-extrabold">سلسلة الالتزام</div>
+              <div id="sidebarStreak" class="text-[11px] text-slate-500">5 أيام متواصلة</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main App Container -->
+    <div class="flex-1 md:pr-64 flex flex-col min-h-screen pb-20 md:pb-6">
+      <!-- Top Bar -->
+      <header id="topBar" class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="md:hidden w-9 h-9 rounded-xl accent-bg text-white flex items-center justify-center shrink-0">
+            <i data-lucide="book-open-check" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <h2 id="pageTitle" class="text-base sm:text-lg font-extrabold truncate">الرئيسية</h2>
+            <p id="pageSubtitle" class="text-xs text-slate-500 hidden sm:block">تابع حفظك اليومي ومكتبتك في مكان واحد</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="mobileStreakPill" class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-600 flex items-center gap-1">
+            <i data-lucide="flame" class="w-3.5 h-3.5"></i>
+            <span id="topStreakNum">5 أيام</span>
+          </span>
+          <button id="quickLockBtn" type="button" class="hidden p-2 rounded-xl border border-slate-200/70 hover:bg-slate-100/70 transition" title="قفل التطبيق فوراً">
+            <i data-lucide="lock" class="w-4 h-4 accent-text"></i>
+          </button>
+          <button id="quickThemeBtn" type="button" class="p-2 rounded-xl border border-slate-200/70 hover:bg-slate-100/70 transition" title="تبديل المظهر">
+            <i id="quickThemeIcon" data-lucide="moon" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Dynamic Page Content -->
+      <main id="mainContent" class="max-w-4xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5 flex-1"></main>
+    </div>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav id="mobileBottomNav" class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-5 px-1 py-1.5">
+      <button type="button" data-tab="home" class="mob-nav-item flex flex-col items-center justify-center py-1 rounded-lg transition">
+        <i data-lucide="home" class="w-5 h-5"></i>
+        <span class="text-[10px] font-bold mt-0.5">الرئيسية</span>
+      </button>
+      <button type="button" data-tab="library" class="mob-nav-item flex flex-col items-center justify-center py-1 rounded-lg transition">
+        <i data-lucide="library" class="w-5 h-5"></i>
+        <span class="text-[10px] font-bold mt-0.5">المكتبة</span>
+      </button>
+      <button type="button" data-tab="review" class="mob-nav-item relative flex flex-col items-center justify-center py-1 rounded-lg transition">
+        <i data-lucide="layers" class="w-5 h-5"></i>
+        <span class="text-[10px] font-bold mt-0.5">المراجعة</span>
+        <span id="mobDueBadge" class="absolute top-0.5 left-3 min-w-[16px] h-4 px-1 text-[9px] font-bold rounded-full bg-rose-500 text-white flex items-center justify-center">4</span>
+      </button>
+      <button type="button" data-tab="progress" class="mob-nav-item flex flex-col items-center justify-center py-1 rounded-lg transition">
+        <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+        <span class="text-[10px] font-bold mt-0.5">التقدم</span>
+      </button>
+      <button type="button" data-tab="settings" class="mob-nav-item flex flex-col items-center justify-center py-1 rounded-lg transition">
+        <i data-lucide="settings" class="w-5 h-5"></i>
+        <span class="text-[10px] font-bold mt-0.5">الإعدادات</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Security Lock Screen Overlay -->
+  <div id="lockScreenOverlay" class="hidden fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white text-slate-900 rounded-3xl p-6 shadow-2xl space-y-5 text-center">
+      <div class="w-14 h-14 mx-auto rounded-2xl accent-bg text-white flex items-center justify-center shadow-sm">
+        <i data-lucide="shield-check" class="w-7 h-7"></i>
+      </div>
+      <div>
+        <h2 class="text-lg font-extrabold">التطبيق محمي برمز قفل</h2>
+        <p class="text-xs text-slate-500 mt-1">أدخل الرمز السري لفتح كتبك ومراجعاتك بأمان</p>
+      </div>
+      <form id="unlockForm" class="space-y-3">
+        <input id="unlockPinInput" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="أدخل الرمز السري..."
+          class="w-full px-4 py-3 text-center text-lg tracking-widest font-extrabold bg-slate-100 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        <p id="unlockErrorMsg" class="hidden text-xs font-bold text-rose-600">الرمز السري غير صحيح — حاول مرة أخرى</p>
+        <button type="submit" class="w-full py-3 text-sm font-bold text-white accent-bg rounded-xl transition shadow-sm">فتح التطبيق</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- In-Page Confirmation Modal for Secure Wipe -->
+  <div id="wipeModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white text-slate-900 rounded-2xl p-5 shadow-2xl space-y-4">
+      <div class="flex items-center gap-2.5 text-rose-600">
+        <i data-lucide="alert-triangle" class="w-6 h-6 shrink-0"></i>
+        <h3 class="text-sm font-extrabold">تأكيد المسح الشامل الآمن</h3>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">سيتم حذف جميع الكتب، ملفات PDF، السور المحفوظة، البطاقات، ورمز القفل من هذا الجهاز نهائياً. هل أنت متأكد؟</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" id="cancelWipeBtn" class="py-2 text-xs font-bold bg-slate-100 text-slate-700 rounded-xl hover:bg-slate-200 transition">إلغاء</button>
+        <button type="button" id="confirmWipeBtn" class="py-2 text-xs font-bold bg-rose-600 text-white rounded-xl hover:bg-rose-700 transition">نعم، امسح الكل</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl shadow-lg"></div>
+
+  <script>
+    const STORAGE_KEY = 'murajaati_app_state_v1';
+
+    const PALETTES = [
+      { id: 'emerald', name: 'أخضر زمردي', hex: '#059669', dark: '#047857', soft: '#ecfdf5' },
+      { id: 'blue', name: 'أزرق أكاديمي', hex: '#2563eb', dark: '#1d4ed8', soft: '#eff6ff' },
+      { id: 'violet', name: 'بنفسجي عصري', hex: '#7c3aed', dark: '#6d28d9', soft: '#f5f3ff' },
+      { id: 'amber', name: 'ذهبي دافئ', hex: '#d97706', dark: '#b45309', soft: '#fffbeb' },
+      { id: 'rose', name: 'وردي هادئ', hex: '#e11d48', dark: '#be123c', soft: '#fff1f2' }
+    ];
+
+    const QURAN_CATALOG = [
+      [1,'الفاتحة',7,'مكية'],[2,'البقرة',286,'مدنية'],[3,'آل عمران',200,'مدنية'],[4,'النساء',176,'مدنية'],
+      [5,'المائدة',120,'مدنية'],[6,'الأنعام',165,'مكية'],[7,'الأعراف',206,'مكية'],[8,'الأنفال',75,'مدنية'],
+      [9,'التوبة',129,'مدنية'],[10,'يونس',109,'مكية'],[11,'هود',123,'مكية'],[12,'يوسف',111,'مكية'],
+      [13,'الرعد',43,'مدنية'],[14,'إبراهيم',52,'مكية'],[15,'الحجر',99,'مكية'],[16,'النحل',128,'مكية'],
+      [17,'الإسراء',111,'مكية'],[18,'الكهف',110,'مكية'],[19,'مريم',98,'مكية'],[20,'طه',135,'مكية'],
+      [21,'الأنبياء',112,'مكية'],[22,'الحج',78,'مدنية'],[23,'المؤمنون',118,'مكية'],[24,'النور',64,'مدنية'],
+      [25,'الفرقان',77,'مكية'],[26,'الشعراء',227,'مكية'],[27,'النمل',93,'مكية'],[28,'القصص',88,'مكية'],
+      [29,'العنكبوت',69,'مكية'],[30,'الروم',60,'مكية'],[31,'لقمان',34,'مكية'],[32,'السجدة',30,'مكية'],
+      [33,'الأحزاب',73,'مدنية'],[34,'سبأ',54,'مكية'],[35,'فاطر',45,'مكية'],[36,'يس',83,'مكية'],
+      [37,'الصافات',182,'مكية'],[38,'ص',88,'مكية'],[39,'الزمر',75,'مكية'],[40,'غافر',85,'مكية'],
+      [41,'فصلت',54,'مكية'],[42,'الشورى',53,'مكية'],[43,'الزخرف',89,'مكية'],[44,'الدخان',59,'مكية'],
+      [45,'الجاثية',37,'مكية'],[46,'الأحقاف',35,'مكية'],[47,'محمد',38,'مدنية'],[48,'الفتح',29,'مدنية'],
+      [49,'الحجرات',18,'مدنية'],[50,'ق',45,'مكية'],[51,'الذاريات',60,'مكية'],[52,'الطور',49,'مكية'],
+      [53,'النجم',62,'مكية'],[54,'القمر',55,'مكية'],[55,'الرحمن',78,'مدنية'],[56,'الواقعة',96,'مكية'],
+      [57,'الحديد',29,'مدنية'],[58,'المجادلة',22,'مدنية'],[59,'الحشر',24,'مدنية'],[60,'الممتحنة',13,'مدنية'],
+      [61,'الصف',14,'مدنية'],[62,'الجمعة',11,'مدنية'],[63,'المنافقون',11,'مدنية'],[64,'التغابن',18,'مدنية'],
+      [65,'الطلاق',12,'مدنية'],[66,'التحريم',12,'مدنية'],[67,'الملك',30,'مكية'],[68,'القلم',52,'مكية'],
+      [69,'الحاقة',52,'مكية'],[70,'المعارج',44,'مكية'],[71,'نوح',28,'مكية'],[72,'الجن',28,'مكية'],
+      [73,'المزمل',20,'مكية'],[74,'المدثر',56,'مكية'],[75,'القيامة',40,'مكية'],[76,'الإنسان',31,'مدنية'],
+      [77,'المرسلات',50,'مكية'],[78,'النبأ',40,'مكية'],[79,'النازعات',46,'مكية'],[80,'عبس',42,'مكية'],
+      [81,'التكوير',29,'مكية'],[82,'الانفطار',19,'مكية'],[83,'المطففين',36,'مكية'],[84,'الانشقاق',25,'مكية'],
+      [85,'البروج',22,'مكية'],[86,'الطارق',17,'مكية'],[87,'الأعلى',19,'مكية'],[88,'الغاشية',26,'مكية'],
+      [89,'الفجر',30,'مكية'],[90,'البلد',20,'مكية'],[91,'الشمس',15,'مكية'],[92,'الليل',21,'مكية'],
+      [93,'الضحى',11,'مكية'],[94,'الشرح',8,'مكية'],[95,'التين',8,'مكية'],[96,'العلق',19,'مكية'],
+      [97,'القدر',5,'مكية'],[98,'البينة',8,'مدنية'],[99,'الزلزلة',8,'مدنية'],[100,'العاديات',11,'مكية'],
+      [101,'القارعة',11,'مكية'],[102,'التكاثر',8,'مكية'],[103,'العصر',3,'مكية'],[104,'الهمزة',9,'مكية'],
+      [105,'الفيل',5,'مكية'],[106,'قريش',4,'مكية'],[107,'الماعون',7,'مكية'],[108,'الكوثر',3,'مكية'],
+      [109,'الكافرون',6,'مكية'],[110,'النصر',3,'مدنية'],[111,'المسد',5,'مكية'],[112,'الإخلاص',4,'مكية'],
+      [113,'الفلق',5,'مكية'],[114,'الناس',6,'مكية']
+    ];
+
+    function defaultState() {
+      return {
+        appName: 'مراجعتي',
+        colorId: 'emerald',
+        theme: 'light',
+        activeTab: 'home',
+        librarySection: 'quran', // 'quran' | 'books' | 'files'
+        selectedSurahId: 'surah_1',
+        quranSearch: '',
+        quranLoading: false,
+        quranFullDownloading: false,
+        quranDownloadedNums: [1, 103, 108, 112],
+        quranRangeStart: 1,
+        quranRangeEnd: 15,
+        quranHideMode: false,
+        revealedAyahs: {},
+        selectedBookId: null,
+        selectedFileId: null,
+        fileViewMode: 'text', // 'text' | 'pdf'
+        pdfExtracting: false,
+        pdfProgressText: '',
+        reviewMode: 'flashcards', // 'flashcards' | 'quiz'
+        quizType: 'typing', // 'mcq' | 'typing'
+        quizIndex: 0,
+        quizAnswered: false,
+        quizSelected: null,
+        quizInput: '',
+        quizLastCorrect: null,
+        isListening: false,
+        voiceTarget: null, // 'quiz' | 'quran'
+        voiceTranscript: '',
+        quranReciteIdx: 0,
+        quranCorrection: null, // { ayahNum, expected, spoken }
+        pinEnabled: false,
+        pinHash: '',
+        pinSalt: '',
+        quizScore: 0,
+        quizMistakes: [],
+        quizOptions: [],
+        activeDeckFilter: 'all',
+        flipped: false,
+        dailyGoal: 15,
+        reviewedToday: 4,
+        streakDays: 5,
+        weeklyActivity: [
+          { day: 'سبت', count: 8 },
+          { day: 'أحد', count: 12 },
+          { day: 'إثنين', count: 6 },
+          { day: 'ثلاثاء', count: 14 },
+          { day: 'أربعاء', count: 10 },
+          { day: 'خميس', count: 11 },
+          { day: 'اليوم', count: 4 }
+        ],
+        surahs: [
+          {
+            id: 'surah_1', number: 1,
+            name: 'سورة الفاتحة',
+            type: 'مكية',
+            ayahs: [
+              'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+              'الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ',
+              'الرَّحْمَٰنِ الرَّحِيمِ',
+              'مَالِكِ يَوْمِ الدِّينِ',
+              'إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ',
+              'اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ',
+              'صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ'
+            ]
+          },
+          {
+            id: 'surah_112', number: 112,
+            name: 'سورة الإخلاص',
+            type: 'مكية',
+            ayahs: [
+              'قُلْ هُوَ اللَّهُ أَحَدٌ',
+              'اللَّهُ الصَّمَدُ',
+              'لَمْ يَلِدْ وَلَمْ يُولَدْ',
+              'وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ'
+            ]
+          },
+          {
+            id: 'surah_103', number: 103,
+            name: 'سورة العصر',
+            type: 'مكية',
+            ayahs: [
+              'وَالْعَصْرِ',
+              'إِنَّ الْإِنسَانَ لَفِي خُسْرٍ',
+              'إِلَّا الَّذِينَ آمَنُوا وَعَمِلُوا الصَّالِحَاتِ وَتَوَاصَوْا بِالْحَقِّ وَتَوَاصَوْا بِالصَّبْرِ'
+            ]
+          },
+          {
+            id: 'surah_108', number: 108,
+            name: 'سورة الكوثر',
+            type: 'مكية',
+            ayahs: [
+              'إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ',
+              'فَصَلِّ لِرَبِّكَ وَانْحَرْ',
+              'إِنَّ شَانِئَكَ هُوَ الْأَبْتَرُ'
+            ]
+          }
+        ],
+        books: [
+          {
+            id: 'book1',
+            title: 'ملخص الأحياء — تركيب الخلية',
+            category: 'مواد دراسية',
+            content: 'الميتوكوندريا هي بيوت الطاقة في الخلية وتنتج جزيئات ATP.\nالنواة تحتوي على المادة الوراثية DNA وتتحكم في أنشطة الخلية.\nالرايبوسومات مسؤولة عن بناء البروتينات داخل الخلية.'
+          },
+          {
+            id: 'book2',
+            title: 'قواعد اللغة الإنجليزية الأساسية',
+            category: 'لغات',
+            content: 'المضارع البسيط يُستخدم للتعبير عن الحقائق والعادات اليومية.\nالمضارع المستمر يتكون من am/is/are + الفعل مع ing.\nالماضي البسيط يُستخدم لحدث انتهى تماماً في الماضي.'
+          }
+        ],
+        files: [
+          {
+            id: 'file1',
+            name: 'ملاحظات_المراجعة_السريعة.txt',
+            size: '1.2 KB',
+            type: 'text',
+            content: 'خطوات الحفظ الفعّال:\n1. افهم المعنى العام قبل التكرار.\n2. قسّم النص إلى مقاطع قصيرة.\n3. اختبر نفسك بدون النظر للنص (الاسترجاع النشط).\n4. راجع بعد يوم، ثم 3 أيام، ثم أسبوع.'
+          }
+        ],
+        decks: [
+          { id: 'quran', title: 'القرآن الكريم', total: 4, mastered: 2 },
+          { id: 'books', title: 'الكتب والملخصات', total: 3, mastered: 1 },
+          { id: 'files', title: 'ملفات وملاحظات', total: 2, mastered: 1 }
+        ],
+        cards: [
+          { id: 1, deckId: 'quran', front: 'أكمل الآية: ﴿وَالْعَصْرِ ۝ ...﴾', back: 'إِنَّ الْإِنسَانَ لَفِي خُسْرٍ', due: true },
+          { id: 2, deckId: 'quran', front: 'أكمل الآية: ﴿إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ ۝ ...﴾', back: 'فَصَلِّ لِرَبِّكَ وَانْحَرْ', due: true },
+          { id: 3, deckId: 'books', front: 'ما وظيفة الميتوكوندريا في الخلية؟', back: 'إنتاج الطاقة (ATP) وتُسمى بيوت الطاقة في الخلية.', due: true },
+          { id: 4, deckId: 'files', front: 'ما هو الاسترجاع النشط في الحفظ؟', back: 'اختبار نفسك في المعلومة بدون النظر للنص لتثبيتها في الذاكرة.', due: true }
+        ]
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        return { ...defaultState(), ...parsed };
+      } catch (e) {
+        return defaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        const copy = { ...state };
+        // Do not persist temporary blob URLs for uploaded PDFs
+        copy.files = state.files.map(f => ({
+          ...f,
+          blobUrl: undefined,
+          content: typeof f.content === 'string' ? f.content.slice(0, 120000) : ''
+        }));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(copy));
+      } catch (e) {
+        // Ignore storage quota or sandbox restrictions
+      }
+    }
+
+    // ---------------- IndexedDB for Permanent Mobile PDF Storage ----------------
+    const PDF_DB_NAME = 'MurajaatiPDFDB';
+    const PDF_STORE_NAME = 'pdfs';
+    const QURAN_STORE_NAME = 'quran_surahs';
+    const pdfBlobUrlCache = {};
+    const quranMemoryCache = {};
+
+    function openPdfDB() {
+      return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) return reject(new Error('IndexedDB unsupported'));
+        const req = indexedDB.open(PDF_DB_NAME, 2);
+        req.onupgradeneeded = e => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(PDF_STORE_NAME)) {
+            db.createObjectStore(PDF_STORE_NAME, { keyPath: 'id' });
+          }
+          if (!db.objectStoreNames.contains(QURAN_STORE_NAME)) {
+            db.createObjectStore(QURAN_STORE_NAME, { keyPath: 'number' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveSurahToDB(surahObj) {
+      quranMemoryCache[surahObj.number] = surahObj;
+      try {
+        const db = await openPdfDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(QURAN_STORE_NAME, 'readwrite');
+          tx.objectStore(QURAN_STORE_NAME).put(surahObj);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (e) {}
+    }
+
+    async function loadAllSavedSurahsFromDB() {
+      try {
+        const db = await openPdfDB();
+        const items = await new Promise((resolve, reject) => {
+          const tx = db.transaction(QURAN_STORE_NAME, 'readonly');
+          const req = tx.objectStore(QURAN_STORE_NAME).getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => reject(req.error);
+        });
+        const nums = new Set(state.quranDownloadedNums || []);
+        for (const item of items) {
+          quranMemoryCache[item.number] = item;
+          nums.add(item.number);
+        }
+        state.quranDownloadedNums = Array.from(nums).sort((a, b) => a - b);
+        if (state.activeTab === 'library' && state.librarySection === 'quran') render();
+      } catch (e) {}
+    }
+
+    function getActiveSurahObj() {
+      const id = state.selectedSurahId || 'surah_1';
+      if (id.startsWith('surah_')) {
+        const num = Number(id.replace('surah_', ''));
+        if (quranMemoryCache[num]) return quranMemoryCache[num];
+      }
+      const inState = state.surahs.find(s => s.id === id);
+      if (inState) return inState;
+      return state.surahs[0];
+    }
+
+    async function fetchAndSelectSurah(num) {
+      stopVoiceListening(true);
+      const id = 'surah_' + num;
+      state.selectedSurahId = id;
+      state.revealedAyahs = {};
+      state.quranReciteIdx = 0;
+      state.quranCorrection = null;
+
+      const existing = quranMemoryCache[num] || state.surahs.find(s => s.id === id || s.number === num);
+      if (existing && existing.ayahs && existing.ayahs.length) {
+        quranMemoryCache[num] = existing;
+        state.quranRangeStart = 1;
+        state.quranRangeEnd = Math.min(existing.ayahs.length, 15);
+        render();
+        return;
+      }
+
+      state.quranLoading = true;
+      render();
+      try {
+        const resp = await fetch(`https://api.alquran.cloud/v1/surah/${num}/quran-uthmani`);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const json = await resp.json();
+        const d = json.data;
+        const meta = QURAN_CATALOG.find(x => x[0] === num);
+        const surahObj = {
+          id,
+          number: num,
+          name: meta ? `سورة ${meta[1]}` : d.name,
+          type: meta ? meta[3] : (d.revelationType === 'Meccan' ? 'مكية' : 'مدنية'),
+          ayahs: (d.ayahs || []).map(a => a.text)
+        };
+        await saveSurahToDB(surahObj);
+        if (!state.quranDownloadedNums.includes(num)) {
+          state.quranDownloadedNums.push(num);
+          state.quranDownloadedNums.sort((a, b) => a - b);
+        }
+        state.quranRangeStart = 1;
+        state.quranRangeEnd = Math.min(surahObj.ayahs.length, 15);
+        saveState();
+        showToast(`تم تحميل وحفظ ${surahObj.name} على جهازك ✓`);
+      } catch (err) {
+        showToast('تعذر تحميل السورة — تأكد من الاتصال بالإنترنت');
+      } finally {
+        state.quranLoading = false;
+        render();
+      }
+    }
+
+    async function downloadEntireQuranOffline() {
+      if (state.quranFullDownloading) return;
+      state.quranFullDownloading = true;
+      render();
+      showToast('جاري تحميل المصحف الشريف كاملاً (114 سورة)...');
+      try {
+        const resp = await fetch('https://api.alquran.cloud/v1/quran/quran-uthmani');
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const json = await resp.json();
+        const list = (json.data && json.data.surahs) || [];
+        const db = await openPdfDB();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(QURAN_STORE_NAME, 'readwrite');
+          const store = tx.objectStore(QURAN_STORE_NAME);
+          for (const s of list) {
+            const meta = QURAN_CATALOG.find(x => x[0] === s.number);
+            const obj = {
+              id: 'surah_' + s.number,
+              number: s.number,
+              name: meta ? `سورة ${meta[1]}` : s.name,
+              type: meta ? meta[3] : (s.revelationType === 'Meccan' ? 'مكية' : 'مدنية'),
+              ayahs: (s.ayahs || []).map(a => a.text)
+            };
+            quranMemoryCache[s.number] = obj;
+            store.put(obj);
+          }
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => reject(tx.error);
+        });
+        state.quranDownloadedNums = QURAN_CATALOG.map(x => x[0]);
+        saveState();
+        showToast('ما شاء الله! تم حفظ القرآن الكريم كاملاً (114 سورة) للعمل بدون إنترنت ✓');
+      } catch (err) {
+        showToast('تعذر تحميل المصحف كاملاً — تأكد من الاتصال بالإنترنت وحاول مجدداً');
+      } finally {
+        state.quranFullDownloading = false;
+        render();
+      }
+    }
+
+    async function savePdfBlobToDB(id, blob) {
+      try {
+        const db = await openPdfDB();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(PDF_STORE_NAME, 'readwrite');
+          tx.objectStore(PDF_STORE_NAME).put({ id, blob });
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function loadPdfBlobFromDB(id) {
+      try {
+        const db = await openPdfDB();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(PDF_STORE_NAME, 'readonly');
+          const req = tx.objectStore(PDF_STORE_NAME).get(id);
+          req.onsuccess = () => resolve(req.result ? req.result.blob : null);
+          req.onerror = () => reject(req.error);
+        });
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function deletePdfBlobFromDB(id) {
+      try {
+        const db = await openPdfDB();
+        const tx = db.transaction(PDF_STORE_NAME, 'readwrite');
+        tx.objectStore(PDF_STORE_NAME).delete(id);
+        if (pdfBlobUrlCache[id]) {
+          URL.revokeObjectURL(pdfBlobUrlCache[id]);
+          delete pdfBlobUrlCache[id];
+        }
+      } catch (e) {}
+    }
+
+    async function hydrateSavedPdfUrls() {
+      let changed = false;
+      for (const f of state.files) {
+        if (f.type === 'pdf' && !pdfBlobUrlCache[f.id]) {
+          const blob = await loadPdfBlobFromDB(f.id);
+          if (blob) {
+            pdfBlobUrlCache[f.id] = URL.createObjectURL(blob);
+            changed = true;
+          }
+        }
+      }
+      if (changed && state.activeTab === 'library' && state.librarySection === 'files') {
+        render();
+      }
+    }
+
+    async function extractTextFromPdfBuffer(arrayBuffer, onProgress) {
+      if (!window.pdfjsLib) {
+        throw new Error('مكتبة قراءة PDF غير متوفرة حالياً (تأكد من الاتصال بالإنترنت)');
+      }
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      const totalPages = pdf.numPages;
+      const maxPages = Math.min(totalPages, 60);
+      const extractedPages = [];
+
+      for (let p = 1; p <= maxPages; p++) {
+        if (onProgress) onProgress(p, maxPages, totalPages);
+        const page = await pdf.getPage(p);
+        const textContent = await page.getTextContent();
+        const lines = [];
+        let currentLine = '';
+        let lastY = null;
+
+        for (const item of textContent.items) {
+          const str = (item.str || '').trim();
+          if (!str) continue;
+          const y = item.transform ? Math.round(item.transform[5]) : null;
+          if (lastY !== null && y !== null && Math.abs(y - lastY) > 6) {
+            if (currentLine.trim()) lines.push(currentLine.trim());
+            currentLine = str;
+          } else {
+            currentLine += (currentLine ? ' ' : '') + str;
+          }
+          lastY = y;
+        }
+        if (currentLine.trim()) lines.push(currentLine.trim());
+        if (lines.length) {
+          extractedPages.push(`--- صفحة ${p} ---\n` + lines.join('\n'));
+        }
+      }
+
+      return {
+        text: extractedPages.join('\n\n'),
+        totalPages,
+        extractedCount: maxPages
+      };
+    }
+
+    let state = loadState();
+    let toastTimer = null;
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      el.classList.remove('toast-enter');
+      void el.offsetWidth;
+      el.classList.add('toast-enter');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function applyThemeVariables() {
+      const palette = PALETTES.find(p => p.id === state.colorId) || PALETTES[0];
+      const root = document.documentElement;
+      root.style.setProperty('--accent', palette.hex);
+      root.style.setProperty('--accent-dark', palette.dark);
+      root.style.setProperty('--accent-soft', state.theme === 'dark' ? 'rgba(255,255,255,0.08)' : palette.soft);
+    }
+
+    function cls() {
+      const dark = state.theme === 'dark';
+      return {
+        dark,
+        body: dark ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900',
+        surface: dark ? 'bg-slate-900 border-slate-800 text-slate-100' : 'bg-white border-slate-200 text-slate-900',
+        muted: dark ? 'text-slate-400' : 'text-slate-500',
+        input: dark ? 'bg-slate-800 border-slate-700 text-white placeholder-slate-400' : 'bg-slate-50 border-slate-200 text-slate-900 placeholder-slate-400',
+        chipIdle: dark ? 'bg-slate-800 text-slate-300 border border-slate-700' : 'bg-white text-slate-600 border border-slate-200',
+        subtleBg: dark ? 'bg-slate-800/70' : 'bg-slate-100'
+      };
+    }
+
+    function normalizeArabic(text) {
+      return String(text || '')
+        .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640﴿﴾«».,،؟?!:()\[\]]/g, '')
+        .replace(/[أإآٱ]/g, 'ا')
+        .replace(/ة/g, 'ه')
+        .replace(/[ىي]/g, 'ي')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+    }
+
+    let activeRecognition = null;
+    let userRequestedStop = false;
+    let restartTimer = null;
+
+    function getSpeechRecognitionCtor() {
+      return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+    }
+
+    function stopVoiceListening(silent = false) {
+      userRequestedStop = true;
+      clearTimeout(restartTimer);
+      if (activeRecognition) {
+        try { activeRecognition.stop(); } catch (e) {}
+        activeRecognition = null;
+      }
+      if (state.isListening) {
+        state.isListening = false;
+        state.voiceTarget = null;
+        if (!silent) render();
+      }
+    }
+
+    function computeWordMatchRatio(spokenNorm, targetNorm) {
+      if (!spokenNorm || !targetNorm) return 0;
+      if (spokenNorm.includes(targetNorm)) return 1;
+      const targetWords = targetNorm.split(' ').filter(w => w.length >= 2);
+      if (!targetWords.length) return spokenNorm.includes(targetNorm) ? 1 : 0;
+      const hits = targetWords.filter(w => spokenNorm.includes(w)).length;
+      return hits / targetWords.length;
+    }
+
+    function getActiveSurahRange(surah) {
+      const total = surah ? surah.ayahs.length : 0;
+      const start = Math.max(0, Math.min(total - 1, (state.quranRangeStart || 1) - 1));
+      const end = Math.max(start, Math.min(total - 1, (state.quranRangeEnd || total) - 1));
+      return { start, end };
+    }
+
+    function findNextUnrevealedAyah(surah) {
+      const { start, end } = getActiveSurahRange(surah);
+      for (let i = start; i <= end; i++) {
+        if (!state.revealedAyahs[`${surah.id}_${i}`]) return i;
+      }
+      return end + 1;
+    }
+
+    function evaluateLiveQuranSpeech(spokenText, isFinalSegment) {
+      const surah = getActiveSurahObj();
+      if (!surah) return;
+
+      const normSpoken = normalizeArabic(spokenText);
+      if (!normSpoken) return;
+
+      const { end } = getActiveSurahRange(surah);
+      let idx = findNextUnrevealedAyah(surah);
+      state.quranReciteIdx = idx;
+      if (idx > end) return;
+
+      let advanced = false;
+      while (idx <= end) {
+        const ayahText = surah.ayahs[idx];
+        const normAyah = normalizeArabic(ayahText);
+        const ratio = computeWordMatchRatio(normSpoken, normAyah);
+        if (ratio >= 0.52) {
+          state.revealedAyahs[`${surah.id}_${idx}`] = true;
+          state.quranCorrection = null;
+          idx++;
+          state.quranReciteIdx = idx;
+          advanced = true;
+        } else {
+          break;
+        }
+      }
+
+      if (advanced) {
+        if (idx > end) {
+          stopVoiceListening(true);
+          showToast(`ما شاء الله! أتممت تسميع المقطع من ${surah.name} ✓`);
+        }
+        render();
+        return;
+      }
+
+      const spokenWords = normSpoken.split(' ').filter(Boolean);
+      if (isFinalSegment && spokenWords.length >= 2) {
+        const expectedAyah = surah.ayahs[idx];
+        const ratio = computeWordMatchRatio(normSpoken, normalizeArabic(expectedAyah));
+        if (ratio < 0.52) {
+          state.quranCorrection = {
+            ayahNum: idx + 1,
+            expected: expectedAyah,
+            spoken: spokenText
+          };
+          render();
+        }
+      }
+    }
+
+    function evaluateLiveQuizSpeech(spokenText, isFinalSegment) {
+      state.quizInput = spokenText;
+      const box = document.getElementById('quizTypingInput');
+      if (box) box.value = spokenText;
+
+      const cards = getFilteredAllCards();
+      const current = cards[state.quizIndex];
+      if (!current || state.quizAnswered) return;
+
+      const normSpoken = normalizeArabic(spokenText);
+      const normAns = normalizeArabic(current.back);
+      const ratio = computeWordMatchRatio(normSpoken, normAns);
+
+      // Auto-confirm immediately when spoken answer matches strongly
+      if (ratio >= 0.65) {
+        stopVoiceListening(true);
+        state.quizAnswered = true;
+        state.quizLastCorrect = true;
+        state.quizScore += 1;
+        state.reviewedToday += 1;
+        state.weeklyActivity[state.weeklyActivity.length - 1].count += 1;
+        saveState();
+        showToast('تسميع صحيح! تم التحقق تلقائياً ✓');
+        render();
+      } else if (isFinalSegment && normSpoken.split(' ').length >= 3) {
+        // Show gentle live hint without cutting off if user wants to retry
+        showToast('حاول إعادة الصياغة أو اضغط «تحقق من الحفظ»');
+      }
+    }
+
+    function launchRecognitionSession(target) {
+      const Ctor = getSpeechRecognitionCtor();
+      if (!Ctor) {
+        showToast('المتصفح الحالي لا يدعم التسميع الصوتي — افتح التطبيق من Chrome');
+        return;
+      }
+
+      try {
+        const rec = new Ctor();
+        rec.lang = 'ar-SA';
+        rec.interimResults = true;
+        rec.continuous = true;
+        activeRecognition = rec;
+
+        rec.onresult = event => {
+          let latestSegment = '';
+          let fullSession = '';
+          let isFinalSeg = false;
+
+          for (let i = 0; i < event.results.length; i++) {
+            const chunk = event.results[i][0].transcript || '';
+            fullSession += chunk + ' ';
+            if (i >= event.resultIndex) {
+              latestSegment += chunk + ' ';
+              if (event.results[i].isFinal) isFinalSeg = true;
+            }
+          }
+
+          const liveText = (latestSegment.trim() || fullSession.trim());
+          state.voiceTranscript = liveText;
+
+          if (target === 'quran') {
+            const liveBox = document.getElementById('quranVoiceLive');
+            if (liveBox) liveBox.textContent = liveText;
+            evaluateLiveQuranSpeech(fullSession.trim(), isFinalSeg);
+          } else if (target === 'quiz') {
+            evaluateLiveQuizSpeech(fullSession.trim(), isFinalSeg);
+          }
+        };
+
+        rec.onerror = event => {
+          if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+            userRequestedStop = true;
+            state.isListening = false;
+            state.voiceTarget = null;
+            activeRecognition = null;
+            showToast('يرجى السماح بصلاحية الميكروفون للمتصفح');
+            render();
+          }
+          // Ignore 'no-speech' or 'aborted' so continuous auto-restart handles pauses smoothly
+        };
+
+        rec.onend = () => {
+          activeRecognition = null;
+          if (!userRequestedStop && state.isListening && state.voiceTarget === target) {
+            // Auto-restart seamlessly so Android Chrome never cuts off mid-surah
+            clearTimeout(restartTimer);
+            restartTimer = setTimeout(() => {
+              if (!userRequestedStop && state.isListening && state.voiceTarget === target) {
+                launchRecognitionSession(target);
+              }
+            }, 180);
+          } else {
+            state.isListening = false;
+            state.voiceTarget = null;
+            render();
+          }
+        };
+
+        rec.start();
+      } catch (err) {
+        userRequestedStop = true;
+        state.isListening = false;
+        state.voiceTarget = null;
+        showToast('تعذر تشغيل الميكروفون');
+        render();
+      }
+    }
+
+    function startVoiceListening(target) {
+      if (state.isListening) {
+        stopVoiceListening();
+        return;
+      }
+      userRequestedStop = false;
+      state.isListening = true;
+      state.voiceTarget = target;
+      state.voiceTranscript = '';
+      if (target === 'quran') {
+        const surah = getActiveSurahObj();
+        state.quranReciteIdx = surah ? findNextUnrevealedAyah(surah) : 0;
+        state.quranCorrection = null;
+      }
+      render();
+      launchRecognitionSession(target);
+    }
+
+    let appUnlocked = false;
+
+    async function hashPinSecure(pin, salt) {
+      const payload = `${salt}:${pin}:murajaati_sec`;
+      if (window.crypto && window.crypto.subtle) {
+        const bytes = new TextEncoder().encode(payload);
+        const buf = await window.crypto.subtle.digest('SHA-256', bytes);
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+      let h = 2166136261;
+      for (let i = 0; i < payload.length; i++) {
+        h ^= payload.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return 'fb_' + (h >>> 0).toString(16);
+    }
+
+    function generateSalt() {
+      if (window.crypto && window.crypto.getRandomValues) {
+        const arr = new Uint8Array(12);
+        window.crypto.getRandomValues(arr);
+        return Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+      return String(Date.now()) + '_' + Math.random().toString(36).slice(2);
+    }
+
+    function updateLockScreenUI() {
+      const overlay = document.getElementById('lockScreenOverlay');
+      const quickLock = document.getElementById('quickLockBtn');
+      const mustLock = !!(state.pinEnabled && state.pinHash && !appUnlocked);
+      if (overlay) overlay.classList.toggle('hidden', !mustLock);
+      if (quickLock) quickLock.classList.toggle('hidden', !(state.pinEnabled && state.pinHash));
+    }
+
+    function speakArabic(text) {
+      if (!('speechSynthesis' in window)) {
+        showToast('القراءة الصوتية غير مدعومة في هذا المتصفح');
+        return;
+      }
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'ar-SA';
+        utter.rate = 0.92;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        showToast('تعذر تشغيل الصوت');
+      }
+    }
+
+    function getDueCards() {
+      return state.cards.filter(c => c.due && (state.activeDeckFilter === 'all' || c.deckId === state.activeDeckFilter));
+    }
+
+    function getFilteredAllCards() {
+      return state.cards.filter(c => state.activeDeckFilter === 'all' || c.deckId === state.activeDeckFilter);
+    }
+
+    function buildQuizOptions(card) {
+      const pool = state.cards.filter(c => c.id !== card.id).map(c => c.back);
+      const fallback = [
+        'نص مختلف عن الإجابة الصحيحة المطلوبة',
+        'معلومة غير مطابقة للبطاقة الحالية',
+        'إجابة أخرى غير صحيحة'
+      ];
+      const distractors = [];
+      for (const item of pool) {
+        if (item !== card.back && !distractors.includes(item)) distractors.push(item);
+        if (distractors.length === 3) break;
+      }
+      for (const fb of fallback) {
+        if (distractors.length === 3) break;
+        if (!distractors.includes(fb) && fb !== card.back) distractors.push(fb);
+      }
+      const opts = [card.back, ...distractors.slice(0, 3)];
+      for (let i = opts.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [opts[i], opts[j]] = [opts[j], opts[i]];
+      }
+      return opts;
+    }
+
+    function startQuizSession() {
+      state.quizIndex = 0;
+      state.quizAnswered = false;
+      state.quizSelected = null;
+      state.quizInput = '';
+      state.quizLastCorrect = null;
+      state.quizScore = 0;
+      state.quizMistakes = [];
+      const cards = getFilteredAllCards();
+      state.quizOptions = cards.length ? buildQuizOptions(cards[0]) : [];
+    }
+
+    /* ---------------- SCREENS ---------------- */
+
+    function renderHome(c) {
+      const totalDue = state.cards.filter(x => x.due).length;
+      const pct = Math.min(100, Math.round((state.reviewedToday / Math.max(1, state.dailyGoal)) * 100));
+
+      return `
+        <!-- Hero Banner -->
+        <section class="rounded-2xl accent-bg text-white p-5 sm:p-6 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-xs opacity-90">هدف المراجعة اليومي</div>
+              <div class="text-2xl font-extrabold mt-0.5">${state.reviewedToday} من ${state.dailyGoal} بطاقة</div>
+            </div>
+            <div class="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center font-extrabold text-base">
+              ${pct}%
+            </div>
+          </div>
+          <div class="w-full h-2.5 bg-white/25 rounded-full overflow-hidden">
+            <div class="h-full bg-white rounded-full transition-all duration-300" style="width:${pct}%"></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <button type="button" id="homeStartReviewBtn" class="py-2.5 px-3 text-xs sm:text-sm font-bold bg-white accent-text rounded-xl shadow-sm hover:opacity-95 transition flex items-center justify-center gap-2">
+              <i data-lucide="play" class="w-4 h-4"></i>
+              <span>${totalDue > 0 ? `ابدأ المراجعة (${totalDue})` : 'إعادة المراجعة'}</span>
+            </button>
+            <button type="button" id="homeStartQuizBtn" class="py-2.5 px-3 text-xs sm:text-sm font-bold bg-white/20 text-white border border-white/30 rounded-xl hover:bg-white/30 transition flex items-center justify-center gap-2">
+              <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+              <span>اختبار الحفظ</span>
+            </button>
+            <button type="button" id="homeOpenLibraryBtn" class="py-2.5 px-3 text-xs sm:text-sm font-bold bg-white/15 text-white border border-white/25 rounded-xl hover:bg-white/25 transition flex items-center justify-center gap-2">
+              <i data-lucide="book-plus" class="w-4 h-4"></i>
+              <span>إضافة كتاب / قرآن</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Quick Library Overview Cards -->
+        <section class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <button type="button" data-jump-lib="quran" class="text-right rounded-2xl border ${c.surface} p-4 hover:border-emerald-500 transition flex items-center gap-3.5 shadow-sm">
+            <div class="w-11 h-11 rounded-xl accent-soft-bg accent-text flex items-center justify-center shrink-0">
+              <i data-lucide="book-open" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="text-sm font-extrabold">القرآن الكريم</div>
+              <div class="text-xs ${c.muted}">المصحف كاملاً (114 سورة)</div>
+            </div>
+          </button>
+          <button type="button" data-jump-lib="books" class="text-right rounded-2xl border ${c.surface} p-4 hover:border-emerald-500 transition flex items-center gap-3.5 shadow-sm">
+            <div class="w-11 h-11 rounded-xl bg-blue-500/15 text-blue-600 flex items-center justify-center shrink-0">
+              <i data-lucide="book-marked" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="text-sm font-extrabold">الكتب والملخصات</div>
+              <div class="text-xs ${c.muted}">${state.books.length} كتب ومواد دراسية</div>
+            </div>
+          </button>
+          <button type="button" data-jump-lib="files" class="text-right rounded-2xl border ${c.surface} p-4 hover:border-emerald-500 transition flex items-center gap-3.5 shadow-sm">
+            <div class="w-11 h-11 rounded-xl bg-violet-500/15 text-violet-600 flex items-center justify-center shrink-0">
+              <i data-lucide="file-text" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="text-sm font-extrabold">الملفات المرفوعة</div>
+              <div class="text-xs ${c.muted}">${state.files.length} ملفات وملاحظات</div>
+            </div>
+          </button>
+        </section>
+
+        <!-- Decks & Quick Add Card -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div class="lg:col-span-7 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-extrabold">مجموعات المراجعة والحفظ</h3>
+              <span class="text-xs ${c.muted}">${state.cards.length} بطاقة إجمالاً</span>
+            </div>
+            ${state.decks.map(deck => {
+              const deckCards = state.cards.filter(x => x.deckId === deck.id);
+              const deckDue = deckCards.filter(x => x.due).length;
+              const deckPct = deckCards.length ? Math.round(((deckCards.length - deckDue) / deckCards.length) * 100) : 0;
+              return `
+                <button type="button" data-open-deck="${deck.id}" class="w-full text-right rounded-2xl border ${c.surface} p-4 shadow-sm hover:border-slate-400 transition space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="text-sm font-bold">${escapeHtml(deck.title)}</div>
+                    <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${deckDue > 0 ? 'accent-soft-bg accent-text' : 'bg-slate-200/60 text-slate-500'}">
+                      ${deckDue > 0 ? `${deckDue} للمراجعة` : 'مكتمل اليوم'}
+                    </span>
+                  </div>
+                  <div class="flex items-center gap-3">
+                    <div class="flex-1 h-2 rounded-full bg-slate-200/70 overflow-hidden">
+                      <div class="h-full accent-bg rounded-full transition-all" style="width:${deckPct}%"></div>
+                    </div>
+                    <span class="text-xs font-semibold ${c.muted}">${deckPct}%</span>
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <form id="quickAddCardForm" class="lg:col-span-5 rounded-2xl border ${c.surface} p-4 sm:p-5 shadow-sm space-y-3">
+            <div class="text-sm font-extrabold flex items-center gap-2">
+              <i data-lucide="plus-circle" class="w-4 h-4 accent-text"></i>
+              <span>إضافة بطاقة حفظ سريعة</span>
+            </div>
+            <select id="cardDeckSelect" class="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none">
+              ${state.decks.map(d => `<option value="${d.id}">${escapeHtml(d.title)}</option>`).join('')}
+            </select>
+            <input id="cardFrontInput" type="text" placeholder="السؤال أو بداية الآية أو المصطلح..."
+              class="w-full px-3 py-2.5 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none" />
+            <textarea id="cardBackInput" rows="2" placeholder="الإجابة أو تكملة الآية..."
+              class="w-full px-3 py-2.5 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none resize-none"></textarea>
+            <button type="submit" class="w-full py-2.5 text-xs sm:text-sm font-bold text-white accent-bg rounded-xl transition shadow-sm">
+              حفظ البطاقة للمراجعة
+            </button>
+          </form>
+        </section>
+      `;
+    }
+
+    function renderLibrary(c) {
+      const sectionTabs = `
+        <div class="grid grid-cols-3 gap-2 p-1.5 rounded-2xl ${c.subtleBg}">
+          <button type="button" data-lib-sec="quran" class="py-2 text-xs sm:text-sm font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${state.librarySection === 'quran' ? 'accent-bg text-white shadow-sm' : c.muted}">
+            <i data-lucide="book-open" class="w-4 h-4"></i>
+            <span>القرآن الكريم</span>
+          </button>
+          <button type="button" data-lib-sec="books" class="py-2 text-xs sm:text-sm font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${state.librarySection === 'books' ? 'accent-bg text-white shadow-sm' : c.muted}">
+            <i data-lucide="book-marked" class="w-4 h-4"></i>
+            <span>الكتب</span>
+          </button>
+          <button type="button" data-lib-sec="files" class="py-2 text-xs sm:text-sm font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${state.librarySection === 'files' ? 'accent-bg text-white shadow-sm' : c.muted}">
+            <i data-lucide="file-up" class="w-4 h-4"></i>
+            <span>الملفات</span>
+          </button>
+        </div>
+      `;
+
+      if (state.librarySection === 'quran') {
+        const surah = getActiveSurahObj();
+        const qQuery = normalizeArabic(state.quranSearch);
+        const filteredCatalog = QURAN_CATALOG.filter(([num, name]) => {
+          if (!qQuery) return true;
+          return normalizeArabic(name).includes(qQuery) || String(num) === state.quranSearch.trim();
+        });
+        const downloadedSet = new Set(state.quranDownloadedNums || []);
+        const isAllOffline = downloadedSet.size >= 114;
+        const { start: rStart, end: rEnd } = surah ? getActiveSurahRange(surah) : { start: 0, end: 0 };
+
+        return `
+          ${sectionTabs}
+
+          <!-- Full Quran Download & Search Header -->
+          <div class="rounded-2xl border ${c.surface} p-4 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
+              <div>
+                <h3 class="text-sm sm:text-base font-extrabold">المصحف الشريف كاملاً (114 سورة)</h3>
+                <p class="text-xs ${c.muted}">المحفوظ بجهازك للعمل بدون إنترنت: <strong class="accent-text">${downloadedSet.size} / 114 سورة</strong></p>
+              </div>
+              <button type="button" id="downloadFullQuranBtn" ${state.quranFullDownloading ? 'disabled' : ''} class="px-3.5 py-2 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shadow-sm ${isAllOffline ? 'bg-emerald-500/15 text-emerald-700' : 'text-white accent-bg'}">
+                <i data-lucide="${state.quranFullDownloading ? 'loader' : (isAllOffline ? 'check-circle-2' : 'download-cloud')}" class="w-4 h-4 ${state.quranFullDownloading ? 'animate-spin' : ''}"></i>
+                <span>${state.quranFullDownloading ? 'جاري تحميل 114 سورة...' : (isAllOffline ? 'المصحف محفوظ كاملاً ✓' : 'تحميل المصحف كاملاً (أوفلاين)')}</span>
+              </button>
+            </div>
+
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 ${c.muted} absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input id="quranSearchInput" type="text" value="${escapeHtml(state.quranSearch)}" placeholder="ابحث عن أي سورة بالاسم أو الرقم (مثلاً: الكهف، يس، البقرة، 18)..."
+                class="w-full pr-10 pl-3.5 py-2.5 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none" />
+            </div>
+
+            <!-- Scrollable 114 Surah Grid -->
+            <div class="max-h-44 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-1.5 p-0.5">
+              ${filteredCatalog.map(([num, name, ayahCount]) => {
+                const isSelected = surah && (surah.number === num || surah.id === 'surah_' + num);
+                const isSaved = downloadedSet.has(num);
+                return `
+                  <button type="button" data-fetch-surah="${num}" class="text-right px-2.5 py-2 rounded-xl border text-xs transition flex items-center justify-between gap-1 ${isSelected ? 'accent-bg text-white border-transparent font-extrabold shadow-sm' : c.chipIdle}">
+                    <span class="truncate">${num}. ${escapeHtml(name)}</span>
+                    <span class="text-[10px] shrink-0 ${isSelected ? 'text-white/90' : (isSaved ? 'text-emerald-600 font-bold' : c.muted)}">${isSaved ? '✓' : ayahCount}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          ${state.quranLoading ? `
+            <div class="rounded-2xl border ${c.surface} p-8 text-center space-y-2 shadow-sm">
+              <i data-lucide="loader" class="w-7 h-7 mx-auto accent-text animate-spin"></i>
+              <div class="text-sm font-bold">جاري تحميل آيات السورة بالرسم العثماني...</div>
+            </div>
+          ` : (surah ? `
+            <div class="rounded-2xl border ${c.surface} p-5 shadow-sm space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/60 pb-3">
+                <div>
+                  <h3 class="text-base sm:text-lg font-extrabold">${escapeHtml(surah.name)}</h3>
+                  <p class="text-xs ${c.muted}">${escapeHtml(surah.type)} • ${surah.ayahs.length} آية</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" id="toggleQuranHideBtn" class="px-3 py-1.5 text-xs font-bold rounded-xl border transition flex items-center gap-1.5 ${state.quranHideMode ? 'accent-bg text-white border-transparent' : c.chipIdle}">
+                    <i data-lucide="${state.quranHideMode ? 'eye' : 'eye-off'}" class="w-4 h-4"></i>
+                    <span>${state.quranHideMode ? 'إظهار الآيات' : 'إخفاء للتسميع'}</span>
+                  </button>
+                  <button type="button" id="quranVoiceReciteBtn" class="px-3 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 ${state.isListening && state.voiceTarget === 'quran' ? 'bg-rose-600 text-white mic-pulse' : 'bg-rose-500/15 text-rose-600 hover:bg-rose-500/25'}">
+                    <i data-lucide="mic" class="w-4 h-4"></i>
+                    <span>${state.isListening && state.voiceTarget === 'quran' ? 'جاري الاستماع...' : 'تسميع صوتي'}</span>
+                  </button>
+                  <button type="button" id="convertSurahToCardsBtn" class="px-3 py-1.5 text-xs font-bold text-white accent-bg rounded-xl transition flex items-center gap-1.5">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    <span>تحويل لاختبار</span>
+                  </button>
+                </div>
+              </div>
+
+              ${surah.ayahs.length > 15 ? `
+                <div class="flex flex-wrap items-center gap-2 text-xs p-2.5 rounded-xl ${c.subtleBg}">
+                  <span class="font-bold">نطاق الورد الحالي:</span>
+                  <span>من آية</span>
+                  <input id="quranRangeStartInput" type="number" min="1" max="${surah.ayahs.length}" value="${rStart + 1}" class="w-16 px-2 py-1 rounded-lg border ${c.input} text-center font-bold" />
+                  <span>إلى آية</span>
+                  <input id="quranRangeEndInput" type="number" min="1" max="${surah.ayahs.length}" value="${rEnd + 1}" class="w-16 px-2 py-1 rounded-lg border ${c.input} text-center font-bold" />
+                  <button type="button" id="applyQuranRangeBtn" class="px-3 py-1 rounded-lg text-white accent-bg font-bold">تطبيق</button>
+                  <button type="button" id="showAllAyahsBtn" class="px-2.5 py-1 rounded-lg border ${c.chipIdle} font-semibold">كل السورة</button>
+                </div>
+              ` : ''}
+
+              ${state.quranHideMode ? `<p class="text-xs accent-text font-semibold">وضع التسميع مفعّل: اتلُ الآيات بالضغط على «تسميع صوتي» لتنكشف تلقائياً، أو اضغط على أي آية لكشفها.</p>` : ''}
+              ${state.isListening && state.voiceTarget === 'quran' ? `
+                <div class="rounded-xl bg-rose-500/10 border border-rose-500/30 p-3.5 text-xs text-rose-700 space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-extrabold flex items-center gap-1.5">
+                      <i data-lucide="mic" class="w-4 h-4 shrink-0"></i>
+                      <span>الاستماع المستمر مفعّل — اقرأ المقطع بدون توقف</span>
+                    </span>
+                    <button type="button" id="stopQuranVoiceBtn" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-bold shrink-0">إيقاف</button>
+                  </div>
+                  <div id="quranVoiceLive" class="font-semibold opacity-90">${escapeHtml(state.voiceTranscript || 'بانتظار صوتك... ابدأ التلاوة الآن')}</div>
+                </div>
+              ` : ''}
+
+              ${state.quranCorrection ? `
+                <div class="rounded-xl bg-amber-500/15 border border-amber-500/40 p-3.5 text-xs space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-extrabold text-amber-700 flex items-center gap-1.5">
+                      <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+                      <span>تصحيح مباشر للآية رقم (${state.quranCorrection.ayahNum}):</span>
+                    </span>
+                    <button type="button" id="speakCorrectionAyahBtn" class="px-2.5 py-1 rounded-lg bg-amber-600 text-white text-[11px] font-bold flex items-center gap-1">
+                      <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+                      <span>استمع للآية</span>
+                    </button>
+                  </div>
+                  <div class="quran-text text-base sm:text-lg font-bold leading-relaxed">${escapeHtml(state.quranCorrection.expected)}</div>
+                  <div class="text-[11px] text-amber-700">أعد قراءة هذه الآية الآن لتنكشف تلقائياً وتكمل التسميع.</div>
+                </div>
+              ` : ''}
+
+              <div class="space-y-2.5">
+                ${surah.ayahs.slice(rStart, rEnd + 1).map((ayah, offset) => {
+                  const idx = rStart + offset;
+                  const key = `${surah.id}_${idx}`;
+                  const wasMatched = !!state.revealedAyahs[key];
+                  const isRevealed = !state.quranHideMode || wasMatched;
+                  const isCurrentTarget = state.quranHideMode && state.isListening && state.voiceTarget === 'quran' && idx === state.quranReciteIdx;
+                  const rowBorder = wasMatched && state.quranHideMode
+                    ? 'border-emerald-500/60 bg-emerald-500/10'
+                    : (isCurrentTarget ? 'border-2 border-rose-500/70 ' + c.subtleBg : 'border-slate-200/60 ' + c.subtleBg);
+                  return `
+                    <button type="button" data-reveal-ayah="${key}" class="w-full text-right rounded-xl border p-3.5 ${rowBorder} hover:border-emerald-500/60 transition flex items-start gap-3">
+                      <span class="w-7 h-7 rounded-full ${wasMatched && state.quranHideMode ? 'bg-emerald-600 text-white' : 'accent-soft-bg accent-text'} text-xs font-extrabold flex items-center justify-center shrink-0 mt-1">
+                        ${wasMatched && state.quranHideMode ? '✓' : (idx + 1)}
+                      </span>
+                      <span class="quran-text text-lg sm:text-xl flex-1 ${state.quranHideMode ? (isRevealed ? 'masked-ayah revealed' : 'masked-ayah') : ''}">
+                        ${escapeHtml(ayah)}
+                      </span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          ` : '')}
+
+          <!-- Add Custom Passage -->
+          <form id="addSurahForm" class="rounded-2xl border ${c.surface} p-5 shadow-sm space-y-3">
+            <h3 class="text-sm font-extrabold flex items-center gap-2">
+              <i data-lucide="plus-circle" class="w-4 h-4 accent-text"></i>
+              <span>إضافة ورد أو مقطع حفظ مخصص</span>
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <input id="newSurahName" type="text" placeholder="اسم المقطع (مثلاً: آية الكرسي / أذكار الصباح)"
+                class="sm:col-span-2 px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none" />
+              <input id="newSurahType" type="text" placeholder="ورد يومي / دعاء"
+                class="px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none" />
+            </div>
+            <textarea id="newSurahAyahs" rows="3" placeholder="اكتب كل سطر أو آية في سطر مستقل..."
+              class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none"></textarea>
+            <button type="submit" class="px-5 py-2.5 text-xs sm:text-sm font-bold text-white accent-bg rounded-xl transition">
+              حفظ المقطع في مكتبة القرآن
+            </button>
+          </form>
+        `;
+      }
+
+      if (state.librarySection === 'books') {
+        const activeBook = state.books.find(b => b.id === state.selectedBookId) || state.books[0];
+        return `
+          ${sectionTabs}
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div class="lg:col-span-5 space-y-2.5">
+              <h3 class="text-sm font-extrabold">كتبي وملخصاتي (${state.books.length})</h3>
+              ${state.books.map(b => `
+                <button type="button" data-select-book="${b.id}" class="w-full text-right rounded-2xl border p-3.5 transition ${activeBook && activeBook.id === b.id ? 'accent-border accent-soft-bg' : c.surface}">
+                  <div class="text-sm font-bold">${escapeHtml(b.title)}</div>
+                  <div class="text-xs ${c.muted} mt-1">${escapeHtml(b.category)}</div>
+                </button>
+              `).join('')}
+            </div>
+
+            <div class="lg:col-span-7 space-y-4">
+              ${activeBook ? `
+                <div class="rounded-2xl border ${c.surface} p-5 shadow-sm space-y-3">
+                  <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 pb-3">
+                    <div>
+                      <h3 class="text-base font-extrabold">${escapeHtml(activeBook.title)}</h3>
+                      <span class="text-xs ${c.muted}">${escapeHtml(activeBook.category)}</span>
+                    </div>
+                    <button type="button" id="convertBookToCardsBtn" class="px-3 py-1.5 text-xs font-bold text-white accent-bg rounded-xl transition flex items-center gap-1.5">
+                      <i data-lucide="layers" class="w-4 h-4"></i>
+                      <span>استخراج بطاقات مراجعة</span>
+                    </button>
+                  </div>
+                  <div class="text-sm leading-8 whitespace-pre-line">${escapeHtml(activeBook.content)}</div>
+                </div>
+              ` : ''}
+
+              <form id="addBookForm" class="rounded-2xl border ${c.surface} p-5 shadow-sm space-y-3">
+                <h3 class="text-sm font-extrabold flex items-center gap-2">
+                  <i data-lucide="book-plus" class="w-4 h-4 accent-text"></i>
+                  <span>إضافة كتاب أو ملخص دراسي جديد</span>
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <input id="newBookTitle" type="text" placeholder="عنوان الكتاب أو الفصل"
+                    class="px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none" />
+                  <input id="newBookCat" type="text" placeholder="التصنيف (مثلاً: تاريخ، طب، لغة)"
+                    class="px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none" />
+                </div>
+                <textarea id="newBookContent" rows="4" placeholder="أضف نص الكتاب أو النقاط المهمة (كل نقطة في سطر لتسهيل تحويلها لبطاقات)..."
+                  class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none"></textarea>
+                <button type="submit" class="px-5 py-2.5 text-xs sm:text-sm font-bold text-white accent-bg rounded-xl transition">
+                  حفظ الكتاب في المكتبة
+                </button>
+              </form>
+            </div>
+          </div>
+        `;
+      }
+
+      // Files section
+      const activeFile = state.files.find(f => f.id === state.selectedFileId) || state.files[0];
+      const activePdfUrl = activeFile && activeFile.type === 'pdf' ? (pdfBlobUrlCache[activeFile.id] || activeFile.blobUrl || null) : null;
+
+      return `
+        ${sectionTabs}
+
+        <!-- Real File Upload Box -->
+        <div class="rounded-2xl border-2 border-dashed accent-border accent-soft-bg p-5 sm:p-6 text-center space-y-3">
+          <div class="w-12 h-12 mx-auto rounded-2xl accent-bg text-white flex items-center justify-center shadow-sm">
+            <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <h3 class="text-sm sm:text-base font-extrabold">ارفع كتبك الدراسية (PDF) وملفاتك على موبايلك</h3>
+            <p class="text-xs ${c.muted} mt-1">يحفظ ملفات PDF داخل ذاكرة الموبايل الدائمة ويستخرج النص منها تلقائياً لتحويلها لبطاقات تسميع ومراجعة</p>
+          </div>
+          <label class="inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-bold text-white accent-bg rounded-xl cursor-pointer transition shadow-sm">
+            <i data-lucide="folder-plus" class="w-4 h-4"></i>
+            <span>اختر كتاب PDF أو ملف نصي</span>
+            <input id="fileUploadInput" type="file" accept=".pdf,.txt,.md,.json" multiple class="hidden" />
+          </label>
+          ${state.pdfExtracting ? `
+            <div class="mt-2 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/80 text-emerald-700 text-xs font-bold shadow-sm">
+              <i data-lucide="loader" class="w-4 h-4 animate-spin"></i>
+              <span>${escapeHtml(state.pdfProgressText || 'جاري حفظ الكتاب واستخراج النص...')}</span>
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div class="lg:col-span-5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-extrabold">كتبي وملفاتي المحفوظة (${state.files.length})</h3>
+              <span class="text-[11px] accent-text font-semibold">حفظ دائم بالهاتف</span>
+            </div>
+            ${state.files.map(f => `
+              <div class="rounded-2xl border p-3.5 flex items-center justify-between gap-2 transition ${activeFile && activeFile.id === f.id ? 'accent-border accent-soft-bg' : c.surface}">
+                <button type="button" data-select-file="${f.id}" class="flex items-center gap-2.5 text-right flex-1 min-w-0">
+                  <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${f.type === 'pdf' ? 'bg-rose-500/15 text-rose-600' : 'accent-soft-bg accent-text'}">
+                    <i data-lucide="${f.type === 'pdf' ? 'book-text' : 'file-code'}" class="w-5 h-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs sm:text-sm font-bold truncate">${escapeHtml(f.name)}</div>
+                    <div class="text-[11px] ${c.muted}">
+                      ${escapeHtml(f.size)}${f.pages ? ` • ${f.pages} صفحة` : ''}${f.type === 'pdf' ? ' • محفوظ محلياً' : ''}
+                    </div>
+                  </div>
+                </button>
+                <button type="button" data-del-file="${f.id}" class="p-1.5 text-slate-400 hover:text-rose-500 transition" title="حذف الملف">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="lg:col-span-7">
+            ${activeFile ? `
+              <div class="rounded-2xl border ${c.surface} p-5 shadow-sm space-y-3.5">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 pb-3">
+                  <div class="min-w-0">
+                    <h3 class="text-sm sm:text-base font-extrabold truncate">${escapeHtml(activeFile.name)}</h3>
+                    <p class="text-[11px] ${c.muted}">${activeFile.type === 'pdf' ? 'كتاب PDF محفوظ في ذاكرة الجهاز' : 'ملف نصي'}</p>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    ${activeFile.type === 'pdf' ? `
+                      <div class="inline-flex ${c.subtleBg} p-0.5 rounded-lg">
+                        <button type="button" data-file-view="text" class="px-2.5 py-1 text-[11px] font-bold rounded-md transition ${state.fileViewMode === 'text' ? 'accent-bg text-white' : c.muted}">النص المستخرج</button>
+                        <button type="button" data-file-view="pdf" class="px-2.5 py-1 text-[11px] font-bold rounded-md transition ${state.fileViewMode === 'pdf' ? 'accent-bg text-white' : c.muted}">عرض PDF</button>
+                      </div>
+                    ` : ''}
+                    ${activeFile.content && activeFile.content.trim().length > 10 ? `
+                      <button type="button" id="convertFileToCardsBtn" class="px-3 py-1.5 text-xs font-bold text-white accent-bg rounded-xl transition flex items-center gap-1.5">
+                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                        <span>تحويل لبطاقات وتسميع</span>
+                      </button>
+                    ` : ''}
+                  </div>
+                </div>
+
+                ${activeFile.type === 'pdf' && state.fileViewMode === 'pdf' ? (
+                  activePdfUrl
+                    ? `<div class="space-y-2">
+                        <iframe src="${activePdfUrl}" class="w-full h-96 rounded-xl border border-slate-200"></iframe>
+                        <a href="${activePdfUrl}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 text-xs font-bold accent-text hover:underline">
+                          <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                          <span>فتح ملف PDF بملء الشاشة</span>
+                        </a>
+                      </div>`
+                    : `<div class="p-6 text-center text-xs ${c.muted}">جاري تحميل ملف PDF من ذاكرة الهاتف...</div>`
+                ) : (
+                  activeFile.content && activeFile.content.trim().length > 0
+                    ? `<div class="text-sm leading-8 whitespace-pre-line max-h-96 overflow-y-auto p-3 rounded-xl ${c.subtleBg}">${escapeHtml(activeFile.content)}</div>`
+                    : `<div class="p-5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 leading-relaxed space-y-2">
+                        <div class="font-bold">لم يتم العثور على نص رقمي قابل للاستخراج في هذا الملف.</div>
+                        <div>غالباً هذا الـ PDF عبارة عن صفحات مصوّرة (سكانر). يمكنك الضغط على <strong>«عرض PDF»</strong> لقراءته مباشرة وإضافة بطاقاتك من الصفحة الرئيسية.</div>
+                      </div>`
+                )}
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderQuizContent(c, filterBar) {
+      const cards = getFilteredAllCards();
+      if (!cards.length) {
+        return `${filterBar}<div class="rounded-2xl border ${c.surface} p-8 text-center text-sm ${c.muted}">لا توجد بطاقات في هذه المجموعة للاختبار.</div>`;
+      }
+
+      if (state.quizIndex >= cards.length) {
+        const pct = Math.round((state.quizScore / cards.length) * 100);
+        return `
+          ${filterBar}
+          <div class="rounded-2xl border ${c.surface} p-6 text-center space-y-4 max-w-xl mx-auto shadow-sm">
+            <div class="w-16 h-16 mx-auto rounded-full accent-soft-bg accent-text flex items-center justify-center font-extrabold text-xl">${pct}%</div>
+            <div>
+              <h3 class="text-base font-extrabold">انتهى اختبار الحفظ!</h3>
+              <p class="text-xs sm:text-sm ${c.muted} mt-1">أجبت بشكل صحيح على <span class="font-bold accent-text">${state.quizScore}</span> من <span class="font-bold">${cards.length}</span> أسئلة</p>
+            </div>
+            ${state.quizMistakes.length > 0 ? `
+              <div class="text-right space-y-2 pt-3 border-t border-slate-200/60">
+                <div class="text-xs font-bold text-rose-500">بطاقات تحتاج مراجعة (${state.quizMistakes.length}):</div>
+                ${state.quizMistakes.map(m => `
+                  <div class="text-xs p-3 rounded-xl bg-rose-500/10 text-rose-600 leading-relaxed">
+                    <div class="font-bold">${escapeHtml(m.front)}</div>
+                    <div class="opacity-90 mt-1">الإجابة الصحيحة: ${escapeHtml(m.back)}</div>
+                  </div>
+                `).join('')}
+              </div>
+              <button type="button" id="reviewMistakesBtn" class="w-full py-2.5 text-xs sm:text-sm font-bold text-white accent-bg rounded-xl transition">
+                مراجعة الأخطاء في البطاقات الآن
+              </button>
+            ` : `
+              <div class="text-xs sm:text-sm font-bold text-emerald-600 bg-emerald-500/10 py-2.5 px-4 rounded-xl">
+                ممتاز! إتقان كامل بدون أي أخطاء 🎉
+              </div>
+            `}
+            <button type="button" id="restartQuizBtn" class="w-full py-2.5 text-xs sm:text-sm font-bold border ${c.surface} rounded-xl hover:opacity-90 transition">
+              إعادة اختبار الحفظ
+            </button>
+          </div>
+        `;
+      }
+
+      const current = cards[state.quizIndex];
+      if (!state.quizOptions.length) state.quizOptions = buildQuizOptions(current);
+
+      return `
+        ${filterBar}
+        <div class="max-w-xl mx-auto space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div class="inline-flex ${c.subtleBg} p-1 rounded-xl">
+              <button type="button" data-quiz-type="mcq" class="px-3 py-1.5 text-xs font-bold rounded-lg transition ${state.quizType === 'mcq' ? 'accent-bg text-white' : c.muted}">اختيار متعدد</button>
+              <button type="button" data-quiz-type="typing" class="px-3 py-1.5 text-xs font-bold rounded-lg transition ${state.quizType === 'typing' ? 'accent-bg text-white' : c.muted}">تسميع صوتي / كتابي</button>
+            </div>
+            <span class="text-xs font-bold ${c.muted}">سؤال ${state.quizIndex + 1} / ${cards.length}</span>
+          </div>
+
+          <div class="rounded-2xl border ${c.surface} p-5 space-y-2 shadow-sm">
+            <span class="text-xs font-bold px-2.5 py-0.5 rounded-full accent-soft-bg accent-text">اختبر حفظك</span>
+            <div class="text-base font-bold leading-relaxed">${escapeHtml(current.front)}</div>
+          </div>
+
+          ${state.quizType === 'mcq' ? `
+            <div class="space-y-2.5">
+              ${state.quizOptions.map((opt, idx) => {
+                let optCls = `border ${c.surface} hover:border-slate-400`;
+                if (state.quizAnswered) {
+                  if (opt === current.back) optCls = 'border-2 border-emerald-500 bg-emerald-500/15 text-emerald-700';
+                  else if (state.quizSelected === idx && opt !== current.back) optCls = 'border-2 border-rose-500 bg-rose-500/15 text-rose-600';
+                  else optCls = `border ${c.surface} opacity-55`;
+                }
+                return `
+                  <button type="button" data-mcq-idx="${idx}" ${state.quizAnswered ? 'disabled' : ''} class="w-full text-right rounded-2xl p-3.5 text-xs sm:text-sm font-semibold leading-relaxed transition ${optCls}">
+                    ${escapeHtml(opt)}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          ` : `
+            <form id="quizTypingForm" class="space-y-3">
+              ${!state.quizAnswered ? `
+                <button type="button" id="quizVoiceBtn" class="w-full py-3.5 px-4 rounded-2xl font-extrabold text-xs sm:text-sm transition flex items-center justify-center gap-2 shadow-sm ${state.isListening && state.voiceTarget === 'quiz' ? 'bg-rose-600 text-white mic-pulse' : 'bg-rose-500/15 text-rose-600 hover:bg-rose-500/25 border border-rose-500/30'}">
+                  <i data-lucide="mic" class="w-5 h-5"></i>
+                  <span>${state.isListening && state.voiceTarget === 'quiz' ? 'جاري الاستماع لصوتك... اضغط للإيقاف' : 'اضغط وتكلّم (تسميع صوتي)'}</span>
+                </button>
+              ` : ''}
+              <textarea id="quizTypingInput" rows="3" ${state.quizAnswered ? 'disabled' : ''} placeholder="سيظهر كلامك هنا تلقائياً — أو يمكنك الكتابة يدوياً..."
+                class="w-full p-3.5 text-xs sm:text-sm rounded-2xl border ${c.input} focus:outline-none resize-none">${escapeHtml(state.quizInput)}</textarea>
+              ${!state.quizAnswered ? `
+                <button type="submit" class="w-full py-3 text-xs sm:text-sm font-bold text-white accent-bg rounded-xl transition">تحقق من الحفظ</button>
+              ` : `
+                <div class="rounded-2xl p-4 text-xs sm:text-sm space-y-1.5 ${state.quizLastCorrect ? 'bg-emerald-500/15 text-emerald-700 border border-emerald-500/40' : 'bg-rose-500/15 text-rose-600 border border-rose-500/40'}">
+                  <div class="font-extrabold">${state.quizLastCorrect ? 'إجابة صحيحة! أحسنت ✓' : 'تحتاج لمراجعة هذه النقطة:'}</div>
+                  <div class="leading-relaxed"><strong>النص الصحيح:</strong> ${escapeHtml(current.back)}</div>
+                </div>
+              `}
+            </form>
+          `}
+
+          ${state.quizAnswered ? `
+            <button type="button" id="nextQuizBtn" class="w-full py-3 text-xs sm:text-sm font-bold text-white accent-bg rounded-xl transition flex items-center justify-center gap-2">
+              <span>${state.quizIndex + 1 < cards.length ? 'السؤال التالي' : 'عرض نتيجة الاختبار'}</span>
+              <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            </button>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderReview(c) {
+      const modeSwitch = `
+        <div class="grid grid-cols-2 gap-2 p-1.5 rounded-2xl ${c.subtleBg}">
+          <button type="button" data-review-mode="flashcards" class="py-2 text-xs sm:text-sm font-bold rounded-xl transition flex items-center justify-center gap-2 ${state.reviewMode === 'flashcards' ? 'accent-bg text-white shadow-sm' : c.muted}">
+            <i data-lucide="layers" class="w-4 h-4"></i>
+            <span>بطاقات المراجعة</span>
+          </button>
+          <button type="button" data-review-mode="quiz" class="py-2 text-xs sm:text-sm font-bold rounded-xl transition flex items-center justify-center gap-2 ${state.reviewMode === 'quiz' ? 'accent-bg text-white shadow-sm' : c.muted}">
+            <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+            <span>اختبار الحفظ</span>
+          </button>
+        </div>
+      `;
+
+      const filterBar = modeSwitch + `
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-filter-deck="all" class="filter-deck-btn px-3 py-1.5 text-xs font-bold rounded-xl transition ${state.activeDeckFilter === 'all' ? 'accent-bg text-white' : c.chipIdle}">الكل (${state.cards.length})</button>
+          ${state.decks.map(d => `
+            <button type="button" data-filter-deck="${d.id}" class="filter-deck-btn px-3 py-1.5 text-xs font-bold rounded-xl transition ${state.activeDeckFilter === d.id ? 'accent-bg text-white' : c.chipIdle}">
+              ${escapeHtml(d.title)}
+            </button>
+          `).join('')}
+        </div>
+      `;
+
+      if (state.reviewMode === 'quiz') return renderQuizContent(c, filterBar);
+
+      const dueCards = getDueCards();
+      const current = dueCards[0];
+      if (!current) {
+        return `
+          ${filterBar}
+          <div class="rounded-2xl border ${c.surface} p-8 text-center space-y-3 max-w-lg mx-auto shadow-sm">
+            <div class="w-16 h-16 mx-auto rounded-full accent-soft-bg accent-text flex items-center justify-center">
+              <i data-lucide="award" class="w-8 h-8"></i>
+            </div>
+            <h3 class="text-base font-extrabold">أحسنت! أنهيت كل البطاقات المستحقة</h3>
+            <p class="text-xs sm:text-sm ${c.muted}">يمكنك الآن الانتقال إلى «اختبار الحفظ» أو إعادة جلسة المراجعة.</p>
+            <div class="flex flex-wrap justify-center gap-2 pt-2">
+              <button type="button" id="resetDueBtn" class="px-5 py-2.5 text-xs sm:text-sm font-bold text-white accent-bg rounded-xl transition">إعادة المراجعة</button>
+              <button type="button" id="switchToQuizFromDone" class="px-5 py-2.5 text-xs sm:text-sm font-bold border ${c.surface} rounded-xl transition">ابدأ اختبار الحفظ</button>
+            </div>
+          </div>
+        `;
+      }
+
+      const deck = state.decks.find(d => d.id === current.deckId);
+      return `
+        ${filterBar}
+        <div class="max-w-xl mx-auto space-y-4">
+          <div class="flex items-center justify-between text-xs ${c.muted}">
+            <span>${deck ? escapeHtml(deck.title) : 'مراجعة عامة'}</span>
+            <div class="flex items-center gap-2">
+              <button type="button" id="speakCardBtn" class="px-2.5 py-1 rounded-lg ${c.chipIdle} hover:border-emerald-500 transition flex items-center gap-1 text-[11px] font-bold" title="استمع للبطاقة">
+                <i data-lucide="volume-2" class="w-3.5 h-3.5 accent-text"></i>
+                <span>استمع</span>
+              </button>
+              <span class="font-bold">المتبقي: ${dueCards.length}</span>
+            </div>
+          </div>
+
+          <button type="button" id="flashcardBox" class="w-full text-center rounded-2xl border-2 ${state.flipped ? 'accent-border' : ''} ${c.surface} p-6 sm:p-8 min-h-[240px] flex flex-col items-center justify-center gap-4 shadow-sm transition">
+            <span class="text-xs font-bold px-3 py-1 rounded-full ${state.flipped ? 'accent-bg text-white' : 'accent-soft-bg accent-text'}">
+              ${state.flipped ? 'الإجابة الصحيحة' : 'السؤال / التذكّر'}
+            </span>
+            <div class="text-base sm:text-lg font-bold leading-relaxed">${escapeHtml(state.flipped ? current.back : current.front)}</div>
+            <span class="text-xs ${c.muted} flex items-center gap-1.5">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>${state.flipped ? 'اضغط للعودة إلى السؤال' : 'اضغط على البطاقة لإظهار الإجابة'}</span>
+            </span>
+          </button>
+
+          ${state.flipped ? `
+            <div class="space-y-2">
+              <div class="text-xs text-center ${c.muted}">قيّم مدى تذكّرك لهذه البطاقة:</div>
+              <div class="grid grid-cols-3 gap-2.5">
+                <button type="button" data-rate="hard" class="py-3 px-2 rounded-xl bg-rose-500/15 text-rose-600 hover:bg-rose-500/25 transition flex flex-col items-center">
+                  <span class="text-sm font-extrabold">صعب</span>
+                  <span class="text-[11px] opacity-80">أعد قريباً</span>
+                </button>
+                <button type="button" data-rate="good" class="py-3 px-2 rounded-xl bg-amber-500/15 text-amber-600 hover:bg-amber-500/25 transition flex flex-col items-center">
+                  <span class="text-sm font-extrabold">جيد</span>
+                  <span class="text-[11px] opacity-80">بعد يومين</span>
+                </button>
+                <button type="button" data-rate="easy" class="py-3 px-2 rounded-xl bg-emerald-500/15 text-emerald-600 hover:bg-emerald-500/25 transition flex flex-col items-center">
+                  <span class="text-sm font-extrabold">سهل</span>
+                  <span class="text-[11px] opacity-80">أُتقن ✓</span>
+                </button>
+              </div>
+            </div>
+          ` : `
+            <button type="button" id="revealAnswerBtn" class="w-full py-3 text-xs sm:text-sm font-bold text-white accent-bg rounded-xl transition shadow-sm">
+              إظهار الإجابة
+            </button>
+          `}
+        </div>
+      `;
+    }
+
+    function renderProgress(c) {
+      const totalCards = state.cards.length;
+      const mastered = state.cards.filter(x => !x.due).length;
+      const pct = totalCards ? Math.round((mastered / totalCards) * 100) : 0;
+      const maxVal = Math.max(10, ...state.weeklyActivity.map(w => w.count));
+
+      return `
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="rounded-2xl border ${c.surface} p-4 shadow-sm">
+            <div class="text-xs ${c.muted}">نسبة الإتقان الحالية</div>
+            <div class="text-2xl font-extrabold accent-text mt-1">${pct}%</div>
+            <div class="text-xs ${c.muted} mt-1">${mastered} من ${totalCards} بطاقة</div>
+          </div>
+          <div class="rounded-2xl border ${c.surface} p-4 shadow-sm">
+            <div class="text-xs ${c.muted}">سلسلة الالتزام</div>
+            <div class="text-2xl font-extrabold text-amber-500 mt-1">${state.streakDays} أيام</div>
+            <div class="text-xs ${c.muted} mt-1">مراجعة متواصلة</div>
+          </div>
+          <div class="rounded-2xl border ${c.surface} p-4 shadow-sm">
+            <div class="text-xs ${c.muted}">محتوى المكتبة</div>
+            <div class="text-2xl font-extrabold text-blue-600 mt-1">${state.surahs.length + state.books.length + state.files.length}</div>
+            <div class="text-xs ${c.muted} mt-1">سور، كتب، وملفات</div>
+          </div>
+        </div>
+
+        <div class="rounded-2xl border ${c.surface} p-5 shadow-sm space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold">نشاط المراجعة والاختبار الأسبوعي</h3>
+            <span class="text-xs ${c.muted}">عدد البطاقات المنجزة</span>
+          </div>
+          <div class="h-44 flex items-end justify-between gap-2 sm:gap-4 pt-4">
+            ${state.weeklyActivity.map((item, idx) => {
+              const hPct = Math.max(12, Math.round((item.count / maxVal) * 100));
+              const isToday = idx === state.weeklyActivity.length - 1;
+              return `
+                <div class="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
+                  <span class="text-xs font-bold ${isToday ? 'accent-text' : c.muted}">${item.count}</span>
+                  <div class="w-full max-w-[44px] rounded-t-lg transition-all duration-300 ${isToday ? 'accent-bg' : 'bg-slate-300/70'}" style="height:${hPct}%"></div>
+                  <span class="text-xs ${isToday ? 'font-bold accent-text' : c.muted}">${item.day}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSettings(c) {
+      return `
+        <div class="max-w-2xl space-y-5">
+          <div class="rounded-2xl border ${c.surface} p-5 shadow-sm space-y-4">
+            <h3 class="text-sm font-extrabold">تخصيص التطبيق</h3>
+            <div>
+              <label for="settingsAppName" class="block text-xs font-bold mb-1.5">اسم التطبيق</label>
+              <input id="settingsAppName" type="text" maxlength="24" value="${escapeHtml(state.appName)}"
+                class="w-full px-3.5 py-2.5 text-sm rounded-xl border ${c.input} focus:outline-none" />
+            </div>
+
+            <div>
+              <div class="text-xs font-bold mb-2">اللون الأساسي</div>
+              <div class="flex flex-wrap gap-2.5">
+                ${PALETTES.map(p => `
+                  <button type="button" data-set-color="${p.id}" title="${p.name}"
+                    class="w-9 h-9 rounded-full flex items-center justify-center transition ${state.colorId === p.id ? 'ring-2 ring-offset-2 ring-slate-800' : ''}"
+                    style="background-color:${p.hex}">
+                    ${state.colorId === p.id ? '<i data-lucide="check" class="w-4 h-4 text-white"></i>' : ''}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div>
+              <div class="text-xs font-bold mb-2">الهدف اليومي للبطاقات</div>
+              <div class="grid grid-cols-3 gap-2">
+                ${[10, 15, 25].map(g => `
+                  <button type="button" data-set-goal="${g}" class="py-2 text-xs font-bold rounded-xl transition ${state.dailyGoal === g ? 'accent-bg text-white' : c.chipIdle}">${g} بطاقة</button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-slate-200/60">
+              <div>
+                <div class="text-sm font-bold">الوضع الداكن</div>
+                <div class="text-xs ${c.muted}">مريح للعين أثناء القراءة والمراجعة الليلية</div>
+              </div>
+              <button type="button" id="settingsThemeToggle" class="w-12 h-6 rounded-full p-0.5 transition ${state.theme === 'dark' ? 'accent-bg' : 'bg-slate-300'}">
+                <span class="block w-5 h-5 rounded-full bg-white shadow transition-transform ${state.theme === 'dark' ? '-translate-x-6' : 'translate-x-0'}"></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="rounded-2xl border ${c.surface} p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-sm font-bold flex items-center gap-1.5">
+                <i data-lucide="refresh-cw" class="w-4 h-4 accent-text"></i>
+                <span>التحديث المباشر للتطبيق</span>
+              </div>
+              <div class="text-xs ${c.muted}">جلب آخر نسخة من GitHub تلقائياً بدون فقدان كتبك أو بطاقاتك</div>
+            </div>
+            <button type="button" id="checkUpdateBtn" class="px-4 py-2 text-xs font-bold text-white accent-bg rounded-xl transition shadow-sm flex items-center gap-1.5">
+              <i data-lucide="download-cloud" class="w-4 h-4"></i>
+              <span>تحديث التطبيق الآن</span>
+            </button>
+          </div>
+
+          <!-- Security & Privacy Card -->
+          <div class="rounded-2xl border ${c.surface} p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-extrabold flex items-center gap-2">
+                <i data-lucide="shield-check" class="w-4 h-4 accent-text"></i>
+                <span>الأمان والخصوصية</span>
+              </h3>
+              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700">حماية محلية 100%</span>
+            </div>
+
+            <div class="rounded-xl p-3.5 ${c.subtleBg} text-xs ${c.muted} leading-relaxed space-y-1">
+              <div><strong class="text-slate-800 dark:text-slate-200">• خصوصية كاملة:</strong> جميع كتبك، ملفاتك، وبطاقاتك محفوظة محلياً على جهاز المستخدم فقط ولا تُرسل لأي خادم خارجي.</div>
+              <div><strong class="text-slate-800 dark:text-slate-200">• تشفير الرمز السري:</strong> يُشفّر رمز القفل بخوارزمية SHA-256 مع ملح عشوائي (Salt) ولا يُخزّن كنص صريح أبداً.</div>
+            </div>
+
+            <!-- PIN Lock Form -->
+            <form id="pinSetupForm" class="space-y-2.5 pt-2 border-t border-slate-200/60">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold">قفل التطبيق برمز سري (PIN)</span>
+                <span class="text-[11px] font-bold ${state.pinEnabled ? 'text-emerald-600' : c.muted}">${state.pinEnabled ? 'مفعّل ✓' : 'غير مفعّل'}</span>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <input id="newPinInput" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="أدخل 4 إلى 6 أرقام..."
+                  class="flex-1 min-w-[160px] px-3.5 py-2 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none" />
+                <button type="submit" class="px-4 py-2 text-xs font-bold text-white accent-bg rounded-xl transition">
+                  ${state.pinEnabled ? 'تغيير الرمز' : 'تفعيل القفل'}
+                </button>
+                ${state.pinEnabled ? `
+                  <button type="button" id="disablePinBtn" class="px-3.5 py-2 text-xs font-bold text-rose-600 bg-rose-500/10 hover:bg-rose-500/20 rounded-xl transition">إلغاء القفل</button>
+                ` : ''}
+              </div>
+            </form>
+
+            <!-- Backup & Restore -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200/60">
+              <div>
+                <div class="text-xs font-bold">النسخ الاحتياطي الآمن</div>
+                <div class="text-[11px] ${c.muted}">احفظ نسخة من كتبك وبطاقاتك أو استعدها على جهاز آخر</div>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" id="exportBackupBtn" class="px-3.5 py-2 text-xs font-bold rounded-xl border ${c.chipIdle} hover:border-emerald-500 transition flex items-center gap-1.5">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  <span>تصدير نسخة</span>
+                </button>
+                <label class="px-3.5 py-2 text-xs font-bold rounded-xl border ${c.chipIdle} hover:border-emerald-500 transition flex items-center gap-1.5 cursor-pointer">
+                  <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                  <span>استعادة نسخة</span>
+                  <input id="importBackupInput" type="file" accept=".json" class="hidden" />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-2xl border ${c.surface} p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-sm font-bold text-rose-600">مسح شامل آمن للبيانات</div>
+              <div class="text-xs ${c.muted}">حذف جميع الكتب والملفات والبطاقات ورمز القفل من هذا الجهاز</div>
+            </div>
+            <button type="button" id="resetAllDataBtn" class="px-4 py-2 text-xs font-bold text-rose-600 bg-rose-500/10 hover:bg-rose-500/20 rounded-xl transition">
+              مسح البيانات
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    /* ---------------- LISTENERS ---------------- */
+
+    function attachListeners() {
+      // Home shortcuts
+      const homeRev = document.getElementById('homeStartReviewBtn');
+      if (homeRev) homeRev.addEventListener('click', () => {
+        state.activeDeckFilter = 'all';
+        state.reviewMode = 'flashcards';
+        if (!state.cards.some(x => x.due)) state.cards.forEach(x => { x.due = true; });
+        state.activeTab = 'review';
+        render();
+      });
+
+      const homeQuiz = document.getElementById('homeStartQuizBtn');
+      if (homeQuiz) homeQuiz.addEventListener('click', () => {
+        state.activeDeckFilter = 'all';
+        state.reviewMode = 'quiz';
+        startQuizSession();
+        state.activeTab = 'review';
+        render();
+      });
+
+      const homeLib = document.getElementById('homeOpenLibraryBtn');
+      if (homeLib) homeLib.addEventListener('click', () => {
+        state.activeTab = 'library';
+        render();
+      });
+
+      document.querySelectorAll('[data-jump-lib]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.librarySection = btn.dataset.jumpLib;
+          state.activeTab = 'library';
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-open-deck]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeDeckFilter = btn.dataset.openDeck;
+          state.reviewMode = 'flashcards';
+          state.flipped = false;
+          state.activeTab = 'review';
+          render();
+        });
+      });
+
+      const quickAddForm = document.getElementById('quickAddCardForm');
+      if (quickAddForm) {
+        quickAddForm.addEventListener('submit', e => {
+          e.preventDefault();
+          const deckId = document.getElementById('cardDeckSelect').value;
+          const front = document.getElementById('cardFrontInput').value.trim();
+          const back = document.getElementById('cardBackInput').value.trim();
+          if (!front || !back) {
+            showToast('يرجى كتابة السؤال والإجابة معاً');
+            return;
+          }
+          state.cards.unshift({ id: Date.now(), deckId, front, back, due: true });
+          saveState();
+          render();
+          showToast('تمت إضافة البطاقة إلى المراجعة ✓');
+        });
+      }
+
+      // Library section tabs
+      document.querySelectorAll('[data-lib-sec]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.librarySection = btn.dataset.libSec;
+          render();
+        });
+      });
+
+      // Quran listeners
+      const qSearchInp = document.getElementById('quranSearchInput');
+      if (qSearchInp) {
+        qSearchInp.addEventListener('input', e => {
+          state.quranSearch = e.target.value;
+          const pos = e.target.selectionStart;
+          render();
+          const refreshed = document.getElementById('quranSearchInput');
+          if (refreshed) {
+            refreshed.focus();
+            refreshed.setSelectionRange(pos, pos);
+          }
+        });
+      }
+
+      document.querySelectorAll('[data-fetch-surah]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          fetchAndSelectSurah(Number(btn.dataset.fetchSurah));
+        });
+      });
+
+      const dlFullQuranBtn = document.getElementById('downloadFullQuranBtn');
+      if (dlFullQuranBtn) {
+        dlFullQuranBtn.addEventListener('click', () => downloadEntireQuranOffline());
+      }
+
+      const applyRangeBtn = document.getElementById('applyQuranRangeBtn');
+      if (applyRangeBtn) {
+        applyRangeBtn.addEventListener('click', () => {
+          const surah = getActiveSurahObj();
+          if (!surah) return;
+          const sVal = Math.max(1, Math.min(surah.ayahs.length, Number(document.getElementById('quranRangeStartInput').value) || 1));
+          const eVal = Math.max(sVal, Math.min(surah.ayahs.length, Number(document.getElementById('quranRangeEndInput').value) || surah.ayahs.length));
+          state.quranRangeStart = sVal;
+          state.quranRangeEnd = eVal;
+          state.revealedAyahs = {};
+          state.quranReciteIdx = sVal - 1;
+          state.quranCorrection = null;
+          render();
+          showToast(`تم تحديد الورد من الآية ${sVal} إلى ${eVal}`);
+        });
+      }
+
+      const showAllAyahsBtn = document.getElementById('showAllAyahsBtn');
+      if (showAllAyahsBtn) {
+        showAllAyahsBtn.addEventListener('click', () => {
+          const surah = getActiveSurahObj();
+          if (!surah) return;
+          state.quranRangeStart = 1;
+          state.quranRangeEnd = surah.ayahs.length;
+          render();
+        });
+      }
+
+      const hideBtn = document.getElementById('toggleQuranHideBtn');
+      if (hideBtn) {
+        hideBtn.addEventListener('click', () => {
+          state.quranHideMode = !state.quranHideMode;
+          state.revealedAyahs = {};
+          render();
+        });
+      }
+
+      const stopQuranVoiceBtn = document.getElementById('stopQuranVoiceBtn');
+      if (stopQuranVoiceBtn) {
+        stopQuranVoiceBtn.addEventListener('click', () => stopVoiceListening());
+      }
+
+      const speakCorrBtn = document.getElementById('speakCorrectionAyahBtn');
+      if (speakCorrBtn) {
+        speakCorrBtn.addEventListener('click', () => {
+          if (state.quranCorrection && state.quranCorrection.expected) {
+            speakArabic(state.quranCorrection.expected);
+          }
+        });
+      }
+
+      const quranVoiceBtn = document.getElementById('quranVoiceReciteBtn');
+      if (quranVoiceBtn) {
+        quranVoiceBtn.addEventListener('click', () => {
+          if (!state.quranHideMode) {
+            state.quranHideMode = true;
+            state.revealedAyahs = {};
+          }
+          startVoiceListening('quran');
+        });
+      }
+
+      const quizVoiceBtn = document.getElementById('quizVoiceBtn');
+      if (quizVoiceBtn) {
+        quizVoiceBtn.addEventListener('click', () => {
+          startVoiceListening('quiz');
+        });
+      }
+
+      const speakCardBtn = document.getElementById('speakCardBtn');
+      if (speakCardBtn) {
+        speakCardBtn.addEventListener('click', () => {
+          const due = getDueCards();
+          const cur = due[0];
+          if (cur) speakArabic(state.flipped ? cur.back : cur.front);
+        });
+      }
+
+      document.querySelectorAll('[data-reveal-ayah]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (!state.quranHideMode) return;
+          const key = btn.dataset.revealAyah;
+          state.revealedAyahs[key] = !state.revealedAyahs[key];
+          render();
+        });
+      });
+
+      const convertSurahBtn = document.getElementById('convertSurahToCardsBtn');
+      if (convertSurahBtn) {
+        convertSurahBtn.addEventListener('click', () => {
+          const surah = getActiveSurahObj();
+          if (!surah || surah.ayahs.length < 2) {
+            showToast('أضف آيتين على الأقل لتوليد بطاقات التسميع');
+            return;
+          }
+          let added = 0;
+          const { start: cStart, end: cEnd } = getActiveSurahRange(surah);
+          for (let i = cStart; i < Math.min(cEnd, surah.ayahs.length - 1); i++) {
+            const front = `أكمل من ${surah.name}: ﴿${surah.ayahs[i]} ۝ ...﴾`;
+            const back = surah.ayahs[i + 1];
+            if (!state.cards.some(x => x.front === front)) {
+              state.cards.unshift({ id: Date.now() + i, deckId: 'quran', front, back, due: true });
+              added++;
+            }
+          }
+          saveState();
+          state.activeDeckFilter = 'quran';
+          state.reviewMode = 'quiz';
+          startQuizSession();
+          state.activeTab = 'review';
+          render();
+          showToast(added > 0 ? `تم توليد ${added} بطاقات اختبار من ${surah.name}` : 'البطاقات مضافة مسبقاً — ابدأ الاختبار!');
+        });
+      }
+
+      const addSurahForm = document.getElementById('addSurahForm');
+      if (addSurahForm) {
+        addSurahForm.addEventListener('submit', e => {
+          e.preventDefault();
+          const name = document.getElementById('newSurahName').value.trim();
+          const type = document.getElementById('newSurahType').value.trim() || 'ورد حفظ';
+          const ayahs = document.getElementById('newSurahAyahs').value.split('\n').map(l => l.trim()).filter(Boolean);
+          if (!name || !ayahs.length) {
+            showToast('اكتب اسم السورة وآية واحدة على الأقل');
+            return;
+          }
+          const id = 'surah_' + Date.now();
+          state.surahs.push({ id, name, type, ayahs });
+          state.selectedSurahId = id;
+          saveState();
+          render();
+          showToast(`تمت إضافة "${name}" إلى مكتبة القرآن ✓`);
+        });
+      }
+
+      // Books listeners
+      document.querySelectorAll('[data-select-book]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedBookId = btn.dataset.selectBook;
+          render();
+        });
+      });
+
+      const addBookForm = document.getElementById('addBookForm');
+      if (addBookForm) {
+        addBookForm.addEventListener('submit', e => {
+          e.preventDefault();
+          const title = document.getElementById('newBookTitle').value.trim();
+          const category = document.getElementById('newBookCat').value.trim() || 'عام';
+          const content = document.getElementById('newBookContent').value.trim();
+          if (!title || !content) {
+            showToast('أدخل عنوان الكتاب ومحتواه');
+            return;
+          }
+          const id = 'book_' + Date.now();
+          state.books.unshift({ id, title, category, content });
+          state.selectedBookId = id;
+          saveState();
+          render();
+          showToast(`تمت إضافة "${title}" إلى المكتبة ✓`);
+        });
+      }
+
+      const convertBookBtn = document.getElementById('convertBookToCardsBtn');
+      if (convertBookBtn) {
+        convertBookBtn.addEventListener('click', () => {
+          const book = state.books.find(b => b.id === state.selectedBookId) || state.books[0];
+          if (!book) return;
+          const lines = book.content.split('\n').map(l => l.trim()).filter(Boolean);
+          let added = 0;
+          lines.forEach((line, idx) => {
+            const front = `ما المعلومة رقم (${idx + 1}) في «${book.title}»؟`;
+            if (!state.cards.some(x => x.back === line)) {
+              state.cards.unshift({ id: Date.now() + idx, deckId: 'books', front, back: line, due: true });
+              added++;
+            }
+          });
+          saveState();
+          state.activeDeckFilter = 'books';
+          state.reviewMode = 'flashcards';
+          state.activeTab = 'review';
+          render();
+          showToast(added > 0 ? `تم استخراج ${added} بطاقات مراجعة من الكتاب` : 'البطاقات موجودة بالفعل في المراجعة');
+        });
+      }
+
+      // Files listeners
+      const fileInput = document.getElementById('fileUploadInput');
+      if (fileInput) {
+        fileInput.addEventListener('change', async e => {
+          const uploadedFiles = Array.from(e.target.files || []);
+          if (!uploadedFiles.length) return;
+
+          for (const file of uploadedFiles) {
+            const sizeText = file.size >= 1024 * 1024
+              ? (file.size / (1024 * 1024)).toFixed(2) + ' MB'
+              : (file.size / 1024).toFixed(1) + ' KB';
+            const isPdf = file.name.toLowerCase().endsWith('.pdf') || file.type === 'application/pdf';
+
+            if (isPdf) {
+              const id = 'file_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+              state.pdfExtracting = true;
+              state.pdfProgressText = `جاري حفظ «${file.name}» واستخراج النص...`;
+              render();
+
+              try {
+                // Save permanent binary PDF to IndexedDB on the user's phone
+                await savePdfBlobToDB(id, file);
+                pdfBlobUrlCache[id] = URL.createObjectURL(file);
+
+                // Extract text from PDF pages using PDF.js
+                const arrayBuffer = await file.arrayBuffer();
+                let extractedText = '';
+                let totalPages = 0;
+                try {
+                  const res = await extractTextFromPdfBuffer(arrayBuffer, (cur, maxP, tot) => {
+                    state.pdfProgressText = `جاري قراءة صفحة ${cur} من ${maxP} (${file.name})...`;
+                    const spinLabel = document.querySelector('#mainContent .animate-spin + span');
+                    if (spinLabel) spinLabel.textContent = state.pdfProgressText;
+                  });
+                  extractedText = res.text;
+                  totalPages = res.totalPages;
+                } catch (pdfErr) {
+                  extractedText = '';
+                }
+
+                state.files.unshift({
+                  id,
+                  name: file.name,
+                  size: sizeText,
+                  type: 'pdf',
+                  pages: totalPages || undefined,
+                  content: extractedText
+                });
+                state.selectedFileId = id;
+                state.fileViewMode = extractedText.trim().length > 10 ? 'text' : 'pdf';
+                saveState();
+                showToast(
+                  extractedText.trim().length > 10
+                    ? `تم حفظ «${file.name}» واستخراج النص بنجاح ✓`
+                    : `تم حفظ «${file.name}» في هاتفك (ملف مصوّر بدون نص رقمي)`
+                );
+              } catch (err) {
+                showToast('حدث خطأ أثناء حفظ ملف PDF');
+              } finally {
+                state.pdfExtracting = false;
+                state.pdfProgressText = '';
+                render();
+              }
+            } else {
+              await new Promise(resolve => {
+                const reader = new FileReader();
+                reader.onload = ev => {
+                  const id = 'file_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+                  state.files.unshift({
+                    id,
+                    name: file.name,
+                    size: sizeText,
+                    type: 'text',
+                    content: String(ev.target.result || '')
+                  });
+                  state.selectedFileId = id;
+                  state.fileViewMode = 'text';
+                  saveState();
+                  showToast(`تم حفظ الملف: ${file.name}`);
+                  resolve();
+                };
+                reader.onerror = () => resolve();
+                reader.readAsText(file);
+              });
+              render();
+            }
+          }
+        });
+      }
+
+      document.querySelectorAll('[data-select-file]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedFileId = btn.dataset.selectFile;
+          const f = state.files.find(x => x.id === state.selectedFileId);
+          state.fileViewMode = (f && f.content && f.content.trim().length > 10) ? 'text' : 'pdf';
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-file-view]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.fileViewMode = btn.dataset.fileView;
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-del-file]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.delFile;
+          await deletePdfBlobFromDB(id);
+          state.files = state.files.filter(f => f.id !== id);
+          if (state.selectedFileId === id) state.selectedFileId = state.files[0] ? state.files[0].id : null;
+          saveState();
+          render();
+          showToast('تم حذف الملف من ذاكرة التطبيق');
+        });
+      });
+
+      const convertFileBtn = document.getElementById('convertFileToCardsBtn');
+      if (convertFileBtn) {
+        convertFileBtn.addEventListener('click', () => {
+          const file = state.files.find(f => f.id === state.selectedFileId) || state.files[0];
+          if (!file || !file.content) return;
+          const lines = file.content
+            .split('\n')
+            .map(l => l.trim())
+            .filter(l => l.length >= 12 && !l.startsWith('--- صفحة'));
+          if (!lines.length) {
+            showToast('لم يتم العثور على جمل كافية لتحويلها إلى بطاقات');
+            return;
+          }
+          let added = 0;
+          const cleanName = file.name.replace(/\.(pdf|txt|md)$/i, '');
+          lines.slice(0, 15).forEach((line, idx) => {
+            const words = line.split(' ');
+            const promptPart = words.length > 4 ? words.slice(0, 3).join(' ') + '...' : `النقطة (${idx + 1})`;
+            const front = `من «${cleanName}»: أكمل أو اشرح «${promptPart}»`;
+            if (!state.cards.some(x => x.back === line)) {
+              state.cards.unshift({ id: Date.now() + idx, deckId: 'files', front, back: line, due: true });
+              added++;
+            }
+          });
+          saveState();
+          state.activeDeckFilter = 'files';
+          state.reviewMode = 'quiz';
+          startQuizSession();
+          state.activeTab = 'review';
+          render();
+          showToast(added > 0 ? `تم توليد ${added} بطاقة للتسميع والمراجعة من كتابك ✓` : 'بطاقات هذا الكتاب مضافة بالفعل — ابدأ التسميع!');
+        });
+      }
+
+      // Review & Quiz listeners
+      document.querySelectorAll('[data-review-mode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.reviewMode = btn.dataset.reviewMode;
+          state.flipped = false;
+          if (state.reviewMode === 'quiz') startQuizSession();
+          render();
+        });
+      });
+
+      document.querySelectorAll('.filter-deck-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeDeckFilter = btn.dataset.filterDeck;
+          state.flipped = false;
+          if (state.reviewMode === 'quiz') startQuizSession();
+          render();
+        });
+      });
+
+      const flashcardBox = document.getElementById('flashcardBox');
+      if (flashcardBox) flashcardBox.addEventListener('click', () => { state.flipped = !state.flipped; render(); });
+
+      const revealBtn = document.getElementById('revealAnswerBtn');
+      if (revealBtn) revealBtn.addEventListener('click', () => { state.flipped = true; render(); });
+
+      document.querySelectorAll('[data-rate]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rating = btn.dataset.rate;
+          const dueCards = getDueCards();
+          const current = dueCards[0];
+          if (!current) return;
+          if (rating === 'hard') {
+            state.cards = state.cards.filter(x => x.id !== current.id);
+            state.cards.push(current);
+            showToast('ستظهر البطاقة مرة أخرى قريباً');
+          } else {
+            current.due = false;
+            state.reviewedToday += 1;
+            state.weeklyActivity[state.weeklyActivity.length - 1].count += 1;
+            showToast(rating === 'easy' ? 'ممتاز! تم تثبيت الحفظ ✓' : 'أحسنت! تمت الجدولة');
+          }
+          state.flipped = false;
+          saveState();
+          render();
+        });
+      });
+
+      const resetDueBtn = document.getElementById('resetDueBtn');
+      if (resetDueBtn) resetDueBtn.addEventListener('click', () => {
+        state.cards.forEach(x => { if (state.activeDeckFilter === 'all' || x.deckId === state.activeDeckFilter) x.due = true; });
+        state.flipped = false;
+        saveState();
+        render();
+      });
+
+      const switchToQuiz = document.getElementById('switchToQuizFromDone');
+      if (switchToQuiz) switchToQuiz.addEventListener('click', () => {
+        state.reviewMode = 'quiz';
+        startQuizSession();
+        render();
+      });
+
+      document.querySelectorAll('[data-quiz-type]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.quizType = btn.dataset.quizType;
+          startQuizSession();
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-mcq-idx]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (state.quizAnswered) return;
+          const idx = Number(btn.dataset.mcqIdx);
+          const cards = getFilteredAllCards();
+          const current = cards[state.quizIndex];
+          if (!current) return;
+          const isCorrect = state.quizOptions[idx] === current.back;
+          state.quizSelected = idx;
+          state.quizAnswered = true;
+          state.quizLastCorrect = isCorrect;
+          if (isCorrect) {
+            state.quizScore += 1;
+            state.reviewedToday += 1;
+            state.weeklyActivity[state.weeklyActivity.length - 1].count += 1;
+            showToast('إجابة صحيحة! أحسنت ✓');
+          } else {
+            state.quizMistakes.push(current);
+            showToast('أُضيفت لقائمة الأخطاء للمراجعة');
+          }
+          saveState();
+          render();
+        });
+      });
+
+      const quizTypingForm = document.getElementById('quizTypingForm');
+      if (quizTypingForm) {
+        quizTypingForm.addEventListener('submit', e => {
+          e.preventDefault();
+          if (state.quizAnswered) return;
+          const val = (document.getElementById('quizTypingInput').value || '').trim();
+          if (!val) { showToast('اكتب إجابتك أولاً'); return; }
+          const cards = getFilteredAllCards();
+          const current = cards[state.quizIndex];
+          if (!current) return;
+          state.quizInput = val;
+          const nu = normalizeArabic(val);
+          const na = normalizeArabic(current.back);
+          const words = nu.split(' ').filter(w => w.length >= 2);
+          const hits = words.filter(w => na.includes(w)).length;
+          const isCorrect = na.includes(nu) || (words.length > 0 && hits / words.length >= 0.6);
+          state.quizAnswered = true;
+          state.quizLastCorrect = isCorrect;
+          if (isCorrect) {
+            state.quizScore += 1;
+            state.reviewedToday += 1;
+            state.weeklyActivity[state.weeklyActivity.length - 1].count += 1;
+            showToast('تسميع صحيح! ممتاز ✓');
+          } else {
+            state.quizMistakes.push(current);
+            showToast('تحتاج لمراجعة هذه البطاقة');
+          }
+          saveState();
+          render();
+        });
+      }
+
+      const nextQuizBtn = document.getElementById('nextQuizBtn');
+      if (nextQuizBtn) nextQuizBtn.addEventListener('click', () => {
+        const cards = getFilteredAllCards();
+        state.quizIndex += 1;
+        state.quizAnswered = false;
+        state.quizSelected = null;
+        state.quizInput = '';
+        state.quizLastCorrect = null;
+        state.quizOptions = state.quizIndex < cards.length ? buildQuizOptions(cards[state.quizIndex]) : [];
+        render();
+      });
+
+      const restartQuizBtn = document.getElementById('restartQuizBtn');
+      if (restartQuizBtn) restartQuizBtn.addEventListener('click', () => { startQuizSession(); render(); });
+
+      const reviewMistakesBtn = document.getElementById('reviewMistakesBtn');
+      if (reviewMistakesBtn) reviewMistakesBtn.addEventListener('click', () => {
+        const ids = new Set(state.quizMistakes.map(m => m.id));
+        state.cards.forEach(x => { if (ids.has(x.id)) x.due = true; });
+        state.reviewMode = 'flashcards';
+        state.flipped = false;
+        saveState();
+        render();
+        showToast('تمت إضافة البطاقات الخاطئة للمراجعة');
+      });
+
+      // Settings listeners
+      const nameInp = document.getElementById('settingsAppName');
+      if (nameInp) nameInp.addEventListener('input', e => {
+        state.appName = e.target.value;
+        document.getElementById('sidebarAppName').textContent = state.appName.trim() || 'مراجعتي';
+        saveState();
+      });
+
+      document.querySelectorAll('[data-set-color]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.colorId = btn.dataset.setColor;
+          saveState();
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-set-goal]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.dailyGoal = Number(btn.dataset.setGoal);
+          saveState();
+          render();
+          showToast(`تم تحديث الهدف اليومي إلى ${state.dailyGoal} بطاقة`);
+        });
+      });
+
+      const settingsTheme = document.getElementById('settingsThemeToggle');
+      if (settingsTheme) settingsTheme.addEventListener('click', () => {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        saveState();
+        render();
+      });
+
+      const checkUpdateBtn = document.getElementById('checkUpdateBtn');
+      if (checkUpdateBtn) checkUpdateBtn.addEventListener('click', async () => {
+        showToast('جاري البحث عن آخر تحديث...');
+        try {
+          if ('caches' in window) {
+            const keys = await caches.keys();
+            await Promise.all(keys.map(k => caches.delete(k)));
+          }
+          if ('serviceWorker' in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map(r => r.update()));
+          }
+        } catch (e) {}
+        setTimeout(() => {
+          try {
+            window.location.reload();
+          } catch (e) {
+            showToast('أنت تستخدم أحدث نسخة حالياً ✓');
+          }
+        }, 500);
+      });
+
+      const pinSetupForm = document.getElementById('pinSetupForm');
+      if (pinSetupForm) {
+        pinSetupForm.addEventListener('submit', async e => {
+          e.preventDefault();
+          const raw = (document.getElementById('newPinInput').value || '').trim();
+          if (!/^\d{4,6}$/.test(raw)) {
+            showToast('أدخل رمزاً من 4 إلى 6 أرقام فقط');
+            return;
+          }
+          const salt = generateSalt();
+          const hash = await hashPinSecure(raw, salt);
+          state.pinEnabled = true;
+          state.pinSalt = salt;
+          state.pinHash = hash;
+          appUnlocked = true;
+          saveState();
+          updateLockScreenUI();
+          render();
+          showToast('تم تفعيل قفل التطبيق وتشفير الرمز بنجاح ✓');
+        });
+      }
+
+      const disablePinBtn = document.getElementById('disablePinBtn');
+      if (disablePinBtn) {
+        disablePinBtn.addEventListener('click', () => {
+          state.pinEnabled = false;
+          state.pinHash = '';
+          state.pinSalt = '';
+          saveState();
+          updateLockScreenUI();
+          render();
+          showToast('تم إلغاء قفل التطبيق');
+        });
+      }
+
+      const exportBtn = document.getElementById('exportBackupBtn');
+      if (exportBtn) {
+        exportBtn.addEventListener('click', () => {
+          const safeExport = {
+            appName: state.appName,
+            books: state.books,
+            cards: state.cards,
+            decks: state.decks,
+            dailyGoal: state.dailyGoal,
+            exportedAt: new Date().toISOString()
+          };
+          const blob = new Blob([JSON.stringify(safeExport, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'murajaati_backup.json';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast('تم تحميل ملف النسخة الاحتياطية بنجاح ✓');
+        });
+      }
+
+      const importInp = document.getElementById('importBackupInput');
+      if (importInp) {
+        importInp.addEventListener('change', e => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = ev => {
+            try {
+              const data = JSON.parse(String(ev.target.result || '{}'));
+              if (Array.isArray(data.books)) state.books = data.books;
+              if (Array.isArray(data.cards)) state.cards = data.cards;
+              if (Array.isArray(data.decks)) state.decks = data.decks;
+              if (typeof data.appName === 'string' && data.appName.trim()) state.appName = data.appName.trim();
+              if (typeof data.dailyGoal === 'number' && data.dailyGoal > 0) state.dailyGoal = data.dailyGoal;
+              saveState();
+              render();
+              showToast('تمت استعادة النسخة الاحتياطية بنجاح ✓');
+            } catch (err) {
+              showToast('ملف النسخة الاحتياطية غير صالح');
+            }
+          };
+          reader.readAsText(file);
+        });
+      }
+
+      const resetAll = document.getElementById('resetAllDataBtn');
+      if (resetAll) resetAll.addEventListener('click', () => {
+        const modal = document.getElementById('wipeModal');
+        if (modal) modal.classList.remove('hidden');
+      });
+    }
+
+    function render() {
+      applyThemeVariables();
+      const c = cls();
+
+      document.getElementById('appBody').className = `min-h-screen transition-colors duration-200 ${c.body}`;
+      document.getElementById('desktopSidebar').className = `hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 md:right-0 border-l z-30 ${c.surface}`;
+      document.getElementById('topBar').className = `sticky top-0 z-20 backdrop-blur border-b px-4 sm:px-6 py-3 flex items-center justify-between gap-3 ${c.surface}`;
+      document.getElementById('mobileBottomNav').className = `md:hidden fixed bottom-0 inset-x-0 z-30 border-t grid grid-cols-5 px-1 py-1.5 ${c.surface}`;
+
+      document.getElementById('sidebarAppName').textContent = state.appName.trim() || 'مراجعتي';
+      document.getElementById('sidebarStreak').textContent = `${state.streakDays} أيام متواصلة`;
+      document.getElementById('topStreakNum').textContent = `${state.streakDays} أيام`;
+      document.getElementById('quickThemeIcon').setAttribute('data-lucide', state.theme === 'dark' ? 'sun' : 'moon');
+
+      const dueCount = state.cards.filter(x => x.due).length;
+      const sideBadge = document.getElementById('sidebarDueBadge');
+      const mobBadge = document.getElementById('mobDueBadge');
+      sideBadge.classList.toggle('hidden', dueCount === 0);
+      mobBadge.classList.toggle('hidden', dueCount === 0);
+      sideBadge.textContent = dueCount;
+      mobBadge.textContent = dueCount;
+
+      const titles = {
+        home: ['الرئيسية', 'تابع هدفك اليومي ومجموعات الحفظ في مكان واحد'],
+        library: ['المكتبة — القرآن والكتب والملفات', 'أضف السور والكتب والملفات وحوّلها لبطاقات مراجعة'],
+        review: ['المراجعة واختبار الحفظ', 'بطاقات التكرار المتباعد واختبارات الاختيار والتسميع'],
+        progress: ['التقدم والإحصائيات', 'راقب إنجازك الأسبوعي ومعدل إتقان الحفظ'],
+        settings: ['الإعدادات والمظهر', 'خصّص اسم التطبيق والألوان والهدف اليومي']
+      };
+      const [t, sub] = titles[state.activeTab] || titles.home;
+      document.getElementById('pageTitle').textContent = t;
+      document.getElementById('pageSubtitle').textContent = sub;
+
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        const active = btn.dataset.tab === state.activeTab;
+        btn.className = 'nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-bold transition ' +
+          (active ? 'accent-soft-bg accent-text' : `${c.muted} hover:bg-slate-500/10`);
+        if (btn.dataset.tab !== 'review') {
+          btn.className = 'nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition ' +
+            (active ? 'accent-soft-bg accent-text' : `${c.muted} hover:bg-slate-500/10`);
+        }
+      });
+
+      document.querySelectorAll('.mob-nav-item').forEach(btn => {
+        const active = btn.dataset.tab === state.activeTab;
+        btn.className = 'mob-nav-item relative flex flex-col items-center justify-center py-1 rounded-lg transition ' +
+          (active ? 'accent-text font-bold' : c.muted);
+      });
+
+      const main = document.getElementById('mainContent');
+      if (state.activeTab === 'home') main.innerHTML = renderHome(c);
+      else if (state.activeTab === 'library') main.innerHTML = renderLibrary(c);
+      else if (state.activeTab === 'review') main.innerHTML = renderReview(c);
+      else if (state.activeTab === 'progress') main.innerHTML = renderProgress(c);
+      else main.innerHTML = renderSettings(c);
+
+      if (window.lucide) lucide.createIcons();
+      attachListeners();
+    }
+
+    // Static navigation listeners
+    document.querySelectorAll('[data-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        stopVoiceListening(true);
+        state.activeTab = btn.dataset.tab;
+        state.flipped = false;
+        render();
+      });
+    });
+
+    document.getElementById('quickThemeBtn').addEventListener('click', () => {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      saveState();
+      render();
+    });
+
+    document.getElementById('quickLockBtn').addEventListener('click', () => {
+      appUnlocked = false;
+      document.getElementById('unlockPinInput').value = '';
+      document.getElementById('unlockErrorMsg').classList.add('hidden');
+      updateLockScreenUI();
+    });
+
+    document.getElementById('unlockForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const inp = document.getElementById('unlockPinInput');
+      const err = document.getElementById('unlockErrorMsg');
+      const pin = (inp.value || '').trim();
+      const computed = await hashPinSecure(pin, state.pinSalt || '');
+      if (computed === state.pinHash) {
+        appUnlocked = true;
+        err.classList.add('hidden');
+        inp.value = '';
+        updateLockScreenUI();
+        showToast('تم فتح التطبيق بنجاح ✓');
+      } else {
+        err.classList.remove('hidden');
+        inp.value = '';
+        inp.focus();
+      }
+    });
+
+    document.getElementById('cancelWipeBtn').addEventListener('click', () => {
+      document.getElementById('wipeModal').classList.add('hidden');
+    });
+
+    document.getElementById('confirmWipeBtn').addEventListener('click', async () => {
+      document.getElementById('wipeModal').classList.add('hidden');
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      try {
+        const db = await openPdfDB();
+        const tx = db.transaction([PDF_STORE_NAME, QURAN_STORE_NAME], 'readwrite');
+        tx.objectStore(PDF_STORE_NAME).clear();
+        tx.objectStore(QURAN_STORE_NAME).clear();
+      } catch (e) {}
+      state = defaultState();
+      appUnlocked = true;
+      saveState();
+      updateLockScreenUI();
+      render();
+      showToast('تم مسح جميع البيانات بأمان ✓');
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      updateLockScreenUI();
+      render();
+      hydrateSavedPdfUrls();
+      loadAllSavedSurahsFromDB();
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').then(reg => {
+          reg.update().catch(() => {});
+          reg.addEventListener('updatefound', () => {
+            const newWorker = reg.installing;
+            if (!newWorker) return;
+            newWorker.addEventListener('statechange', () => {
+              if (newWorker.state === 'activated' && navigator.serviceWorker.controller) {
+                showToast('تم تحميل تحديث جديد للتطبيق ✓');
+              }
+            });
+          });
+        }).catch(() => {});
+      }
+    });
+  </script>
+</body>
+</html>
