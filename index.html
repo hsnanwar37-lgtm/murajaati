@@ -40,6 +40,13 @@
       filter: blur(0);
       user-select: text;
     }
+    .mic-pulse {
+      animation: micPulse 1.2s ease-in-out infinite;
+    }
+    @keyframes micPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.45); }
+      50% { box-shadow: 0 0 0 10px rgba(225, 29, 72, 0); }
+    }
     .toast-enter {
       animation: slideUp 0.25s ease-out forwards;
     }
@@ -184,12 +191,15 @@
         selectedBookId: null,
         selectedFileId: null,
         reviewMode: 'flashcards', // 'flashcards' | 'quiz'
-        quizType: 'mcq', // 'mcq' | 'typing'
+        quizType: 'typing', // 'mcq' | 'typing'
         quizIndex: 0,
         quizAnswered: false,
         quizSelected: null,
         quizInput: '',
         quizLastCorrect: null,
+        isListening: false,
+        voiceTarget: null, // 'quiz' | 'quran'
+        voiceTranscript: '',
         quizScore: 0,
         quizMistakes: [],
         quizOptions: [],
@@ -365,6 +375,130 @@
         .replace(/\s+/g, ' ')
         .trim()
         .toLowerCase();
+    }
+
+    let activeRecognition = null;
+
+    function getSpeechRecognitionCtor() {
+      return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+    }
+
+    function stopVoiceListening(silent = false) {
+      if (activeRecognition) {
+        try { activeRecognition.stop(); } catch (e) {}
+        activeRecognition = null;
+      }
+      if (state.isListening) {
+        state.isListening = false;
+        state.voiceTarget = null;
+        if (!silent) render();
+      }
+    }
+
+    function startVoiceListening(target) {
+      const Ctor = getSpeechRecognitionCtor();
+      if (!Ctor) {
+        showToast('المتصفح الحالي لا يدعم التسميع الصوتي — افتح التطبيق من Chrome على الأندرويد أو الحاسوب');
+        return;
+      }
+      if (state.isListening) {
+        stopVoiceListening();
+        return;
+      }
+
+      try {
+        const rec = new Ctor();
+        rec.lang = 'ar-SA';
+        rec.interimResults = true;
+        rec.continuous = false;
+        activeRecognition = rec;
+        state.isListening = true;
+        state.voiceTarget = target;
+        state.voiceTranscript = '';
+        render();
+
+        rec.onresult = event => {
+          let text = '';
+          for (let i = 0; i < event.results.length; i++) {
+            text += event.results[i][0].transcript + ' ';
+          }
+          text = text.trim();
+          state.voiceTranscript = text;
+          if (target === 'quiz') {
+            state.quizInput = text;
+            const box = document.getElementById('quizTypingInput');
+            if (box) box.value = text;
+          } else if (target === 'quran') {
+            const liveBox = document.getElementById('quranVoiceLive');
+            if (liveBox) liveBox.textContent = text;
+          }
+        };
+
+        rec.onerror = event => {
+          state.isListening = false;
+          state.voiceTarget = null;
+          activeRecognition = null;
+          const msg = event.error === 'not-allowed'
+            ? 'يرجى السماح بصلاحية الميكروفون للمتصفح'
+            : 'لم ألتقط الصوت بوضوح — حاول مرة أخرى';
+          showToast(msg);
+          render();
+        };
+
+        rec.onend = () => {
+          const finalTxt = state.voiceTranscript.trim();
+          const tgt = state.voiceTarget;
+          state.isListening = false;
+          state.voiceTarget = null;
+          activeRecognition = null;
+
+          if (tgt === 'quran' && finalTxt) {
+            const surah = state.surahs.find(s => s.id === state.selectedSurahId) || state.surahs[0];
+            if (surah) {
+              const normSpoken = normalizeArabic(finalTxt);
+              let matchedCount = 0;
+              surah.ayahs.forEach((ayah, idx) => {
+                const key = `${surah.id}_${idx}`;
+                const normAyah = normalizeArabic(ayah);
+                const words = normAyah.split(' ').filter(w => w.length >= 2);
+                const hits = words.filter(w => normSpoken.includes(w)).length;
+                if (normSpoken.includes(normAyah) || (words.length > 0 && hits / words.length >= 0.5)) {
+                  state.revealedAyahs[key] = true;
+                  matchedCount++;
+                }
+              });
+              showToast(matchedCount > 0 ? `أحسنت! تم التحقق وكشف ${matchedCount} آية ✓` : 'حاول تلاوة الآية بصوت أوضح');
+            }
+          } else if (tgt === 'quiz' && finalTxt) {
+            state.quizInput = finalTxt;
+            showToast('تم تحويل صوتك لنص — اضغط «تحقق من الحفظ»');
+          }
+          render();
+        };
+
+        rec.start();
+      } catch (err) {
+        state.isListening = false;
+        state.voiceTarget = null;
+        showToast('تعذر تشغيل الميكروفون في هذا المتصفح');
+        render();
+      }
+    }
+
+    function speakArabic(text) {
+      if (!('speechSynthesis' in window)) {
+        showToast('القراءة الصوتية غير مدعومة في هذا المتصفح');
+        return;
+      }
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'ar-SA';
+        utter.rate = 0.92;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        showToast('تعذر تشغيل الصوت');
+      }
     }
 
     function getDueCards() {
@@ -573,6 +707,10 @@
                     <i data-lucide="${state.quranHideMode ? 'eye' : 'eye-off'}" class="w-4 h-4"></i>
                     <span>${state.quranHideMode ? 'إظهار كل الآيات' : 'إخفاء للتسميع'}</span>
                   </button>
+                  <button type="button" id="quranVoiceReciteBtn" class="px-3 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 ${state.isListening && state.voiceTarget === 'quran' ? 'bg-rose-600 text-white mic-pulse' : 'bg-rose-500/15 text-rose-600 hover:bg-rose-500/25'}">
+                    <i data-lucide="mic" class="w-4 h-4"></i>
+                    <span>${state.isListening && state.voiceTarget === 'quran' ? 'جاري الاستماع...' : 'تسميع صوتي'}</span>
+                  </button>
                   <button type="button" id="convertSurahToCardsBtn" class="px-3 py-1.5 text-xs font-bold text-white accent-bg rounded-xl transition flex items-center gap-1.5">
                     <i data-lucide="sparkles" class="w-4 h-4"></i>
                     <span>تحويل لبطاقات اختبار</span>
@@ -580,7 +718,13 @@
                 </div>
               </div>
 
-              ${state.quranHideMode ? `<p class="text-xs accent-text font-semibold">وضع التسميع مفعّل: اضغط على أي آية مخفية لكشفها والتأكد من حفظك.</p>` : ''}
+              ${state.quranHideMode ? `<p class="text-xs accent-text font-semibold">وضع التسميع مفعّل: اتلُ الآيات بالضغط على «تسميع صوتي» لتنكشف تلقائياً، أو اضغط على أي آية لكشفها.</p>` : ''}
+              ${state.isListening && state.voiceTarget === 'quran' ? `
+                <div class="rounded-xl bg-rose-500/10 border border-rose-500/30 p-3 text-xs text-rose-600 flex items-center gap-2">
+                  <i data-lucide="mic" class="w-4 h-4 shrink-0"></i>
+                  <span id="quranVoiceLive" class="font-semibold">${escapeHtml(state.voiceTranscript || 'جاري الاستماع لتلاوتك... اقرأ الآن')}</span>
+                </div>
+              ` : ''}
 
               <div class="space-y-2.5">
                 ${surah.ayahs.map((ayah, idx) => {
@@ -791,7 +935,7 @@
           <div class="flex items-center justify-between gap-2">
             <div class="inline-flex ${c.subtleBg} p-1 rounded-xl">
               <button type="button" data-quiz-type="mcq" class="px-3 py-1.5 text-xs font-bold rounded-lg transition ${state.quizType === 'mcq' ? 'accent-bg text-white' : c.muted}">اختيار متعدد</button>
-              <button type="button" data-quiz-type="typing" class="px-3 py-1.5 text-xs font-bold rounded-lg transition ${state.quizType === 'typing' ? 'accent-bg text-white' : c.muted}">تسميع كتابي</button>
+              <button type="button" data-quiz-type="typing" class="px-3 py-1.5 text-xs font-bold rounded-lg transition ${state.quizType === 'typing' ? 'accent-bg text-white' : c.muted}">تسميع صوتي / كتابي</button>
             </div>
             <span class="text-xs font-bold ${c.muted}">سؤال ${state.quizIndex + 1} / ${cards.length}</span>
           </div>
@@ -819,7 +963,13 @@
             </div>
           ` : `
             <form id="quizTypingForm" class="space-y-3">
-              <textarea id="quizTypingInput" rows="3" ${state.quizAnswered ? 'disabled' : ''} placeholder="اكتب الإجابة أو الآية مما حفظته..."
+              ${!state.quizAnswered ? `
+                <button type="button" id="quizVoiceBtn" class="w-full py-3.5 px-4 rounded-2xl font-extrabold text-xs sm:text-sm transition flex items-center justify-center gap-2 shadow-sm ${state.isListening && state.voiceTarget === 'quiz' ? 'bg-rose-600 text-white mic-pulse' : 'bg-rose-500/15 text-rose-600 hover:bg-rose-500/25 border border-rose-500/30'}">
+                  <i data-lucide="mic" class="w-5 h-5"></i>
+                  <span>${state.isListening && state.voiceTarget === 'quiz' ? 'جاري الاستماع لصوتك... اضغط للإيقاف' : 'اضغط وتكلّم (تسميع صوتي)'}</span>
+                </button>
+              ` : ''}
+              <textarea id="quizTypingInput" rows="3" ${state.quizAnswered ? 'disabled' : ''} placeholder="سيظهر كلامك هنا تلقائياً — أو يمكنك الكتابة يدوياً..."
                 class="w-full p-3.5 text-xs sm:text-sm rounded-2xl border ${c.input} focus:outline-none resize-none">${escapeHtml(state.quizInput)}</textarea>
               ${!state.quizAnswered ? `
                 <button type="submit" class="w-full py-3 text-xs sm:text-sm font-bold text-white accent-bg rounded-xl transition">تحقق من الحفظ</button>
@@ -894,7 +1044,13 @@
         <div class="max-w-xl mx-auto space-y-4">
           <div class="flex items-center justify-between text-xs ${c.muted}">
             <span>${deck ? escapeHtml(deck.title) : 'مراجعة عامة'}</span>
-            <span class="font-bold">المتبقي للمراجعة: ${dueCards.length}</span>
+            <div class="flex items-center gap-2">
+              <button type="button" id="speakCardBtn" class="px-2.5 py-1 rounded-lg ${c.chipIdle} hover:border-emerald-500 transition flex items-center gap-1 text-[11px] font-bold" title="استمع للبطاقة">
+                <i data-lucide="volume-2" class="w-3.5 h-3.5 accent-text"></i>
+                <span>استمع</span>
+              </button>
+              <span class="font-bold">المتبقي: ${dueCards.length}</span>
+            </div>
           </div>
 
           <button type="button" id="flashcardBox" class="w-full text-center rounded-2xl border-2 ${state.flipped ? 'accent-border' : ''} ${c.surface} p-6 sm:p-8 min-h-[240px] flex flex-col items-center justify-center gap-4 shadow-sm transition">
@@ -1028,6 +1184,20 @@
 
           <div class="rounded-2xl border ${c.surface} p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div>
+              <div class="text-sm font-bold flex items-center gap-1.5">
+                <i data-lucide="refresh-cw" class="w-4 h-4 accent-text"></i>
+                <span>التحديث المباشر للتطبيق</span>
+              </div>
+              <div class="text-xs ${c.muted}">جلب آخر نسخة من GitHub تلقائياً بدون فقدان كتبك أو بطاقاتك</div>
+            </div>
+            <button type="button" id="checkUpdateBtn" class="px-4 py-2 text-xs font-bold text-white accent-bg rounded-xl transition shadow-sm flex items-center gap-1.5">
+              <i data-lucide="download-cloud" class="w-4 h-4"></i>
+              <span>تحديث التطبيق الآن</span>
+            </button>
+          </div>
+
+          <div class="rounded-2xl border ${c.surface} p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div>
               <div class="text-sm font-bold">إعادة البيانات الافتراضية</div>
               <div class="text-xs ${c.muted}">استعادة السور والكتب والبطاقات الأصلية</div>
             </div>
@@ -1126,6 +1296,33 @@
           state.quranHideMode = !state.quranHideMode;
           state.revealedAyahs = {};
           render();
+        });
+      }
+
+      const quranVoiceBtn = document.getElementById('quranVoiceReciteBtn');
+      if (quranVoiceBtn) {
+        quranVoiceBtn.addEventListener('click', () => {
+          if (!state.quranHideMode) {
+            state.quranHideMode = true;
+            state.revealedAyahs = {};
+          }
+          startVoiceListening('quran');
+        });
+      }
+
+      const quizVoiceBtn = document.getElementById('quizVoiceBtn');
+      if (quizVoiceBtn) {
+        quizVoiceBtn.addEventListener('click', () => {
+          startVoiceListening('quiz');
+        });
+      }
+
+      const speakCardBtn = document.getElementById('speakCardBtn');
+      if (speakCardBtn) {
+        speakCardBtn.addEventListener('click', () => {
+          const due = getDueCards();
+          const cur = due[0];
+          if (cur) speakArabic(state.flipped ? cur.back : cur.front);
         });
       }
 
@@ -1493,6 +1690,28 @@
         render();
       });
 
+      const checkUpdateBtn = document.getElementById('checkUpdateBtn');
+      if (checkUpdateBtn) checkUpdateBtn.addEventListener('click', async () => {
+        showToast('جاري البحث عن آخر تحديث...');
+        try {
+          if ('caches' in window) {
+            const keys = await caches.keys();
+            await Promise.all(keys.map(k => caches.delete(k)));
+          }
+          if ('serviceWorker' in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map(r => r.update()));
+          }
+        } catch (e) {}
+        setTimeout(() => {
+          try {
+            window.location.reload();
+          } catch (e) {
+            showToast('أنت تستخدم أحدث نسخة حالياً ✓');
+          }
+        }, 500);
+      });
+
       const resetAll = document.getElementById('resetAllDataBtn');
       if (resetAll) resetAll.addEventListener('click', () => {
         state = defaultState();
@@ -1565,6 +1784,7 @@
     // Static navigation listeners
     document.querySelectorAll('[data-tab]').forEach(btn => {
       btn.addEventListener('click', () => {
+        stopVoiceListening(true);
         state.activeTab = btn.dataset.tab;
         state.flipped = false;
         render();
@@ -1577,10 +1797,21 @@
       render();
     });
 
-        window.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('DOMContentLoaded', () => {
       render();
       if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        navigator.serviceWorker.register('./sw.js').then(reg => {
+          reg.update().catch(() => {});
+          reg.addEventListener('updatefound', () => {
+            const newWorker = reg.installing;
+            if (!newWorker) return;
+            newWorker.addEventListener('statechange', () => {
+              if (newWorker.state === 'activated' && navigator.serviceWorker.controller) {
+                showToast('تم تحميل تحديث جديد للتطبيق ✓');
+              }
+            });
+          });
+        }).catch(() => {});
       }
     });
   </script>
