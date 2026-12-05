@@ -129,6 +129,9 @@
             <i data-lucide="flame" class="w-3.5 h-3.5"></i>
             <span id="topStreakNum">5 أيام</span>
           </span>
+          <button id="quickLockBtn" type="button" class="hidden p-2 rounded-xl border border-slate-200/70 hover:bg-slate-100/70 transition" title="قفل التطبيق فوراً">
+            <i data-lucide="lock" class="w-4 h-4 accent-text"></i>
+          </button>
           <button id="quickThemeBtn" type="button" class="p-2 rounded-xl border border-slate-200/70 hover:bg-slate-100/70 transition" title="تبديل المظهر">
             <i id="quickThemeIcon" data-lucide="moon" class="w-4 h-4"></i>
           </button>
@@ -163,6 +166,40 @@
         <span class="text-[10px] font-bold mt-0.5">الإعدادات</span>
       </button>
     </nav>
+  </div>
+
+  <!-- Security Lock Screen Overlay -->
+  <div id="lockScreenOverlay" class="hidden fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white text-slate-900 rounded-3xl p-6 shadow-2xl space-y-5 text-center">
+      <div class="w-14 h-14 mx-auto rounded-2xl accent-bg text-white flex items-center justify-center shadow-sm">
+        <i data-lucide="shield-check" class="w-7 h-7"></i>
+      </div>
+      <div>
+        <h2 class="text-lg font-extrabold">التطبيق محمي برمز قفل</h2>
+        <p class="text-xs text-slate-500 mt-1">أدخل الرمز السري لفتح كتبك ومراجعاتك بأمان</p>
+      </div>
+      <form id="unlockForm" class="space-y-3">
+        <input id="unlockPinInput" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="أدخل الرمز السري..."
+          class="w-full px-4 py-3 text-center text-lg tracking-widest font-extrabold bg-slate-100 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        <p id="unlockErrorMsg" class="hidden text-xs font-bold text-rose-600">الرمز السري غير صحيح — حاول مرة أخرى</p>
+        <button type="submit" class="w-full py-3 text-sm font-bold text-white accent-bg rounded-xl transition shadow-sm">فتح التطبيق</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- In-Page Confirmation Modal for Secure Wipe -->
+  <div id="wipeModal" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white text-slate-900 rounded-2xl p-5 shadow-2xl space-y-4">
+      <div class="flex items-center gap-2.5 text-rose-600">
+        <i data-lucide="alert-triangle" class="w-6 h-6 shrink-0"></i>
+        <h3 class="text-sm font-extrabold">تأكيد المسح الشامل الآمن</h3>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">سيتم حذف جميع الكتب، ملفات PDF، السور المحفوظة، البطاقات، ورمز القفل من هذا الجهاز نهائياً. هل أنت متأكد؟</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" id="cancelWipeBtn" class="py-2 text-xs font-bold bg-slate-100 text-slate-700 rounded-xl hover:bg-slate-200 transition">إلغاء</button>
+        <button type="button" id="confirmWipeBtn" class="py-2 text-xs font-bold bg-rose-600 text-white rounded-xl hover:bg-rose-700 transition">نعم، امسح الكل</button>
+      </div>
+    </div>
   </div>
 
   <!-- Toast Notification -->
@@ -244,9 +281,9 @@
         voiceTranscript: '',
         quranReciteIdx: 0,
         quranCorrection: null, // { ayahNum, expected, spoken }
-        quranAutoReplyMode: true, // true = reciter replies with next ayah or corrects by voice!
-        quranTurnMode: 'alternate', // 'alternate' (آية لك وآية للقارئ) | 'correct_only' (يرد فقط عند الخطأ)
-        playingAyahKey: null,
+        pinEnabled: false,
+        pinHash: '',
+        pinSalt: '',
         quizScore: 0,
         quizMistakes: [],
         quizOptions: [],
@@ -443,7 +480,7 @@
     }
 
     async function fetchAndSelectSurah(num) {
-      stopVoiceListening(true); stopQuranAudio();
+      stopVoiceListening(true);
       const id = 'surah_' + num;
       state.selectedSurahId = id;
       state.revealedAyahs = {};
@@ -760,30 +797,13 @@
 
       if (advanced) {
         if (idx > end) {
-          stopVoiceListening(true); stopQuranAudio();
+          stopVoiceListening(true);
           showToast(`ما شاء الله! أتممت تسميع المقطع من ${surah.name} ✓`);
-          render();
-          return;
-        }
-        // Interactive voice reply: reciter continues with the next ayah aloud!
-        if (state.quranAutoReplyMode && state.quranTurnMode === 'alternate' && idx <= end) {
-          const replyIdx = idx;
-          state.revealedAyahs[`${surah.id}_${replyIdx}`] = true;
-          state.quranReciteIdx = replyIdx + 1;
-          showToast(`القارئ يكمّل لك الآية (${replyIdx + 1})...`);
-          playQuranAyahAudio(surah, replyIdx, () => {
-            if (state.quranReciteIdx > end) {
-              stopVoiceListening(true); stopQuranAudio();
-              showToast(`ما شاء الله! أتممت تسميع المقطع من ${surah.name} ✓`);
-            }
-          });
-          return;
         }
         render();
         return;
       }
 
-      // Live auto-correction when user misses/mixes the current ayah
       const spokenWords = normSpoken.split(' ').filter(Boolean);
       if (isFinalSegment && spokenWords.length >= 2) {
         const expectedAyah = surah.ayahs[idx];
@@ -794,12 +814,7 @@
             expected: expectedAyah,
             spoken: spokenText
           };
-          if (state.quranAutoReplyMode) {
-            showToast(`تلقين صوتي للآية (${idx + 1})...`);
-            playQuranAyahAudio(surah, idx);
-          } else {
-            render();
-          }
+          render();
         }
       }
     }
@@ -819,7 +834,7 @@
 
       // Auto-confirm immediately when spoken answer matches strongly
       if (ratio >= 0.65) {
-        stopVoiceListening(true); stopQuranAudio();
+        stopVoiceListening(true);
         state.quizAnswered = true;
         state.quizLastCorrect = true;
         state.quizScore += 1;
@@ -931,98 +946,38 @@
       launchRecognitionSession(target);
     }
 
-    let quranAudioEl = null;
+    let appUnlocked = false;
 
-    function getGlobalAyahNumber(surahNumber, ayahIdxZeroBased) {
-      if (!surahNumber || surahNumber < 1 || surahNumber > 114) return null;
-      let offset = 0;
-      for (const item of QURAN_CATALOG) {
-        if (item[0] === surahNumber) return offset + ayahIdxZeroBased + 1;
-        offset += item[2];
+    async function hashPinSecure(pin, salt) {
+      const payload = `${salt}:${pin}:murajaati_sec`;
+      if (window.crypto && window.crypto.subtle) {
+        const bytes = new TextEncoder().encode(payload);
+        const buf = await window.crypto.subtle.digest('SHA-256', bytes);
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
       }
-      return null;
+      let h = 2166136261;
+      for (let i = 0; i < payload.length; i++) {
+        h ^= payload.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return 'fb_' + (h >>> 0).toString(16);
     }
 
-    function stopQuranAudio() {
-      if (quranAudioEl) {
-        try {
-          quranAudioEl.pause();
-          quranAudioEl.currentTime = 0;
-        } catch (e) {}
-        quranAudioEl = null;
+    function generateSalt() {
+      if (window.crypto && window.crypto.getRandomValues) {
+        const arr = new Uint8Array(12);
+        window.crypto.getRandomValues(arr);
+        return Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('');
       }
-      if (state.playingAyahKey) {
-        state.playingAyahKey = null;
-        render();
-      }
+      return String(Date.now()) + '_' + Math.random().toString(36).slice(2);
     }
 
-    function playQuranAyahAudio(surahObj, ayahIdx, onFinished) {
-      stopQuranAudio();
-      const wasListeningQuran = state.isListening && state.voiceTarget === 'quran';
-      // Pause microphone while reciter speaks so mic doesn't hear reciter's voice
-      if (wasListeningQuran && activeRecognition) {
-        clearTimeout(restartTimer);
-        try { activeRecognition.onend = null; activeRecognition.stop(); } catch (e) {}
-        activeRecognition = null;
-      }
-
-      const key = `${surahObj.id}_${ayahIdx}`;
-      state.playingAyahKey = key;
-      render();
-
-      const resumeMicIfNeeded = () => {
-        state.playingAyahKey = null;
-        if (onFinished) onFinished();
-        if (wasListeningQuran && !userRequestedStop && state.isListening && state.voiceTarget === 'quran') {
-          clearTimeout(restartTimer);
-          restartTimer = setTimeout(() => {
-            if (!userRequestedStop && state.isListening && state.voiceTarget === 'quran') {
-              launchRecognitionSession('quran');
-            }
-          }, 220);
-        }
-        render();
-      };
-
-      const globalNum = getGlobalAyahNumber(surahObj.number, ayahIdx);
-      if (globalNum) {
-        const audio = new Audio(`https://cdn.islamic.network/quran/audio/128/ar.alafasy/${globalNum}.mp3`);
-        quranAudioEl = audio;
-        audio.onended = () => {
-          quranAudioEl = null;
-          resumeMicIfNeeded();
-        };
-        audio.onerror = () => {
-          quranAudioEl = null;
-          // Fallback to Arabic TTS if offline
-          speakArabicWithCallback(surahObj.ayahs[ayahIdx], resumeMicIfNeeded);
-        };
-        audio.play().catch(() => {
-          quranAudioEl = null;
-          speakArabicWithCallback(surahObj.ayahs[ayahIdx], resumeMicIfNeeded);
-        });
-      } else {
-        speakArabicWithCallback(surahObj.ayahs[ayahIdx], resumeMicIfNeeded);
-      }
-    }
-
-    function speakArabicWithCallback(text, onDone) {
-      if (!('speechSynthesis' in window)) {
-        if (onDone) onDone();
-        return;
-      }
-      try {
-        window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
-        utter.lang = 'ar-SA';
-        utter.rate = 0.9;
-        utter.onend = () => { if (onDone) onDone(); };
-        utter.onerror = () => { if (onDone) onDone(); };
-        window.speechSynthesis.speak(utter);
-      } catch (e) {
-        if (onDone) onDone();
-      }
+    function updateLockScreenUI() {
+      const overlay = document.getElementById('lockScreenOverlay');
+      const quickLock = document.getElementById('quickLockBtn');
+      const mustLock = !!(state.pinEnabled && state.pinHash && !appUnlocked);
+      if (overlay) overlay.classList.toggle('hidden', !mustLock);
+      if (quickLock) quickLock.classList.toggle('hidden', !(state.pinEnabled && state.pinHash));
     }
 
     function speakArabic(text) {
@@ -1309,23 +1264,7 @@
                 </div>
               ` : ''}
 
-              <!-- Voice Reply / Reciter Mode Bar -->
-              <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200/60 ${c.subtleBg} text-xs">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="font-bold flex items-center gap-1">
-                    <i data-lucide="headphones" class="w-3.5 h-3.5 accent-text"></i>
-                    <span>الرد الصوتي (العفاسي):</span>
-                  </span>
-                  <button type="button" data-turn-mode="alternate" class="px-2.5 py-1 rounded-lg font-bold transition ${state.quranTurnMode === 'alternate' ? 'accent-bg text-white' : c.chipIdle}">يكمّل لي آية بآية</button>
-                  <button type="button" data-turn-mode="correct_only" class="px-2.5 py-1 rounded-lg font-bold transition ${state.quranTurnMode === 'correct_only' ? 'accent-bg text-white' : c.chipIdle}">يرد عند الخطأ فقط</button>
-                </div>
-                <button type="button" id="playNextAyahReplyBtn" class="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700 transition flex items-center gap-1">
-                  <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
-                  <span>كمّل لي الآية التالية</span>
-                </button>
-              </div>
-
-              ${state.quranHideMode ? `<p class="text-xs accent-text font-semibold">وضع التسميع مفعّل: اقرأ آية بصوتك وسيتلو القارئ الآية التالية (أو يلقّنك عند الخطأ) ثم يرجع لك الميكروفون تلقائياً.</p>` : ''}
+              ${state.quranHideMode ? `<p class="text-xs accent-text font-semibold">وضع التسميع مفعّل: اتلُ الآيات بالضغط على «تسميع صوتي» لتنكشف تلقائياً، أو اضغط على أي آية لكشفها.</p>` : ''}
               ${state.isListening && state.voiceTarget === 'quran' ? `
                 <div class="rounded-xl bg-rose-500/10 border border-rose-500/30 p-3.5 text-xs text-rose-700 space-y-1.5">
                   <div class="flex items-center justify-between gap-2">
@@ -1366,21 +1305,15 @@
                   const rowBorder = wasMatched && state.quranHideMode
                     ? 'border-emerald-500/60 bg-emerald-500/10'
                     : (isCurrentTarget ? 'border-2 border-rose-500/70 ' + c.subtleBg : 'border-slate-200/60 ' + c.subtleBg);
-                  const isPlayingThis = state.playingAyahKey === key;
                   return `
-                    <div class="w-full rounded-xl border p-3 ${rowBorder} ${isPlayingThis ? 'ring-2 ring-emerald-500' : ''} transition flex items-start gap-2.5">
-                      <button type="button" data-reveal-ayah="${key}" class="flex-1 text-right flex items-start gap-3 min-w-0">
-                        <span class="w-7 h-7 rounded-full ${wasMatched && state.quranHideMode ? 'bg-emerald-600 text-white' : 'accent-soft-bg accent-text'} text-xs font-extrabold flex items-center justify-center shrink-0 mt-1">
-                          ${wasMatched && state.quranHideMode ? '✓' : (idx + 1)}
-                        </span>
-                        <span class="quran-text text-lg sm:text-xl flex-1 ${state.quranHideMode ? (isRevealed ? 'masked-ayah revealed' : 'masked-ayah') : ''}">
-                          ${escapeHtml(ayah)}
-                        </span>
-                      </button>
-                      <button type="button" data-play-ayah="${idx}" class="p-2 rounded-lg shrink-0 mt-0.5 transition ${isPlayingThis ? 'bg-emerald-600 text-white' : 'accent-soft-bg accent-text hover:opacity-80'}" title="استمع للآية بصوت القارئ">
-                        <i data-lucide="${isPlayingThis ? 'square' : 'volume-2'}" class="w-4 h-4"></i>
-                      </button>
-                    </div>
+                    <button type="button" data-reveal-ayah="${key}" class="w-full text-right rounded-xl border p-3.5 ${rowBorder} hover:border-emerald-500/60 transition flex items-start gap-3">
+                      <span class="w-7 h-7 rounded-full ${wasMatched && state.quranHideMode ? 'bg-emerald-600 text-white' : 'accent-soft-bg accent-text'} text-xs font-extrabold flex items-center justify-center shrink-0 mt-1">
+                        ${wasMatched && state.quranHideMode ? '✓' : (idx + 1)}
+                      </span>
+                      <span class="quran-text text-lg sm:text-xl flex-1 ${state.quranHideMode ? (isRevealed ? 'masked-ayah revealed' : 'masked-ayah') : ''}">
+                        ${escapeHtml(ayah)}
+                      </span>
+                    </button>
                   `;
                 }).join('')}
               </div>
@@ -1878,13 +1811,66 @@
             </button>
           </div>
 
+          <!-- Security & Privacy Card -->
+          <div class="rounded-2xl border ${c.surface} p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm font-extrabold flex items-center gap-2">
+                <i data-lucide="shield-check" class="w-4 h-4 accent-text"></i>
+                <span>الأمان والخصوصية</span>
+              </h3>
+              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700">حماية محلية 100%</span>
+            </div>
+
+            <div class="rounded-xl p-3.5 ${c.subtleBg} text-xs ${c.muted} leading-relaxed space-y-1">
+              <div><strong class="text-slate-800 dark:text-slate-200">• خصوصية كاملة:</strong> جميع كتبك، ملفاتك، وبطاقاتك محفوظة محلياً على جهاز المستخدم فقط ولا تُرسل لأي خادم خارجي.</div>
+              <div><strong class="text-slate-800 dark:text-slate-200">• تشفير الرمز السري:</strong> يُشفّر رمز القفل بخوارزمية SHA-256 مع ملح عشوائي (Salt) ولا يُخزّن كنص صريح أبداً.</div>
+            </div>
+
+            <!-- PIN Lock Form -->
+            <form id="pinSetupForm" class="space-y-2.5 pt-2 border-t border-slate-200/60">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold">قفل التطبيق برمز سري (PIN)</span>
+                <span class="text-[11px] font-bold ${state.pinEnabled ? 'text-emerald-600' : c.muted}">${state.pinEnabled ? 'مفعّل ✓' : 'غير مفعّل'}</span>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <input id="newPinInput" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="أدخل 4 إلى 6 أرقام..."
+                  class="flex-1 min-w-[160px] px-3.5 py-2 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none" />
+                <button type="submit" class="px-4 py-2 text-xs font-bold text-white accent-bg rounded-xl transition">
+                  ${state.pinEnabled ? 'تغيير الرمز' : 'تفعيل القفل'}
+                </button>
+                ${state.pinEnabled ? `
+                  <button type="button" id="disablePinBtn" class="px-3.5 py-2 text-xs font-bold text-rose-600 bg-rose-500/10 hover:bg-rose-500/20 rounded-xl transition">إلغاء القفل</button>
+                ` : ''}
+              </div>
+            </form>
+
+            <!-- Backup & Restore -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200/60">
+              <div>
+                <div class="text-xs font-bold">النسخ الاحتياطي الآمن</div>
+                <div class="text-[11px] ${c.muted}">احفظ نسخة من كتبك وبطاقاتك أو استعدها على جهاز آخر</div>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" id="exportBackupBtn" class="px-3.5 py-2 text-xs font-bold rounded-xl border ${c.chipIdle} hover:border-emerald-500 transition flex items-center gap-1.5">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  <span>تصدير نسخة</span>
+                </button>
+                <label class="px-3.5 py-2 text-xs font-bold rounded-xl border ${c.chipIdle} hover:border-emerald-500 transition flex items-center gap-1.5 cursor-pointer">
+                  <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                  <span>استعادة نسخة</span>
+                  <input id="importBackupInput" type="file" accept=".json" class="hidden" />
+                </label>
+              </div>
+            </div>
+          </div>
+
           <div class="rounded-2xl border ${c.surface} p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div class="text-sm font-bold">إعادة البيانات الافتراضية</div>
-              <div class="text-xs ${c.muted}">استعادة السور والكتب والبطاقات الأصلية</div>
+              <div class="text-sm font-bold text-rose-600">مسح شامل آمن للبيانات</div>
+              <div class="text-xs ${c.muted}">حذف جميع الكتب والملفات والبطاقات ورمز القفل من هذا الجهاز</div>
             </div>
             <button type="button" id="resetAllDataBtn" class="px-4 py-2 text-xs font-bold text-rose-600 bg-rose-500/10 hover:bg-rose-500/20 rounded-xl transition">
-              إعادة ضبط البيانات
+              مسح البيانات
             </button>
           </div>
         </div>
@@ -2034,52 +2020,11 @@
       const speakCorrBtn = document.getElementById('speakCorrectionAyahBtn');
       if (speakCorrBtn) {
         speakCorrBtn.addEventListener('click', () => {
-          const surah = getActiveSurahObj();
-          if (surah && state.quranCorrection) {
-            playQuranAyahAudio(surah, state.quranCorrection.ayahNum - 1);
+          if (state.quranCorrection && state.quranCorrection.expected) {
+            speakArabic(state.quranCorrection.expected);
           }
         });
       }
-
-      document.querySelectorAll('[data-turn-mode]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          state.quranTurnMode = btn.dataset.turnMode;
-          state.quranAutoReplyMode = true;
-          render();
-          showToast(state.quranTurnMode === 'alternate' ? 'وضع آية لك وآية للقارئ مفعّل ✓' : 'القارئ سيلقّنك صوتياً عند الخطأ فقط');
-        });
-      });
-
-      const playNextReplyBtn = document.getElementById('playNextAyahReplyBtn');
-      if (playNextReplyBtn) {
-        playNextReplyBtn.addEventListener('click', () => {
-          const surah = getActiveSurahObj();
-          if (!surah) return;
-          const { end } = getActiveSurahRange(surah);
-          const nextIdx = findNextUnrevealedAyah(surah);
-          if (nextIdx > end) {
-            showToast('أكملت كل آيات هذا المقطع ✓');
-            return;
-          }
-          state.revealedAyahs[`${surah.id}_${nextIdx}`] = true;
-          state.quranReciteIdx = nextIdx + 1;
-          playQuranAyahAudio(surah, nextIdx);
-        });
-      }
-
-      document.querySelectorAll('[data-play-ayah]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const surah = getActiveSurahObj();
-          if (!surah) return;
-          const idx = Number(btn.dataset.playAyah);
-          const key = `${surah.id}_${idx}`;
-          if (state.playingAyahKey === key) {
-            stopQuranAudio();
-          } else {
-            playQuranAyahAudio(surah, idx);
-          }
-        });
-      });
 
       const quranVoiceBtn = document.getElementById('quranVoiceReciteBtn');
       if (quranVoiceBtn) {
@@ -2575,12 +2520,94 @@
         }, 500);
       });
 
+      const pinSetupForm = document.getElementById('pinSetupForm');
+      if (pinSetupForm) {
+        pinSetupForm.addEventListener('submit', async e => {
+          e.preventDefault();
+          const raw = (document.getElementById('newPinInput').value || '').trim();
+          if (!/^\d{4,6}$/.test(raw)) {
+            showToast('أدخل رمزاً من 4 إلى 6 أرقام فقط');
+            return;
+          }
+          const salt = generateSalt();
+          const hash = await hashPinSecure(raw, salt);
+          state.pinEnabled = true;
+          state.pinSalt = salt;
+          state.pinHash = hash;
+          appUnlocked = true;
+          saveState();
+          updateLockScreenUI();
+          render();
+          showToast('تم تفعيل قفل التطبيق وتشفير الرمز بنجاح ✓');
+        });
+      }
+
+      const disablePinBtn = document.getElementById('disablePinBtn');
+      if (disablePinBtn) {
+        disablePinBtn.addEventListener('click', () => {
+          state.pinEnabled = false;
+          state.pinHash = '';
+          state.pinSalt = '';
+          saveState();
+          updateLockScreenUI();
+          render();
+          showToast('تم إلغاء قفل التطبيق');
+        });
+      }
+
+      const exportBtn = document.getElementById('exportBackupBtn');
+      if (exportBtn) {
+        exportBtn.addEventListener('click', () => {
+          const safeExport = {
+            appName: state.appName,
+            books: state.books,
+            cards: state.cards,
+            decks: state.decks,
+            dailyGoal: state.dailyGoal,
+            exportedAt: new Date().toISOString()
+          };
+          const blob = new Blob([JSON.stringify(safeExport, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'murajaati_backup.json';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast('تم تحميل ملف النسخة الاحتياطية بنجاح ✓');
+        });
+      }
+
+      const importInp = document.getElementById('importBackupInput');
+      if (importInp) {
+        importInp.addEventListener('change', e => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = ev => {
+            try {
+              const data = JSON.parse(String(ev.target.result || '{}'));
+              if (Array.isArray(data.books)) state.books = data.books;
+              if (Array.isArray(data.cards)) state.cards = data.cards;
+              if (Array.isArray(data.decks)) state.decks = data.decks;
+              if (typeof data.appName === 'string' && data.appName.trim()) state.appName = data.appName.trim();
+              if (typeof data.dailyGoal === 'number' && data.dailyGoal > 0) state.dailyGoal = data.dailyGoal;
+              saveState();
+              render();
+              showToast('تمت استعادة النسخة الاحتياطية بنجاح ✓');
+            } catch (err) {
+              showToast('ملف النسخة الاحتياطية غير صالح');
+            }
+          };
+          reader.readAsText(file);
+        });
+      }
+
       const resetAll = document.getElementById('resetAllDataBtn');
       if (resetAll) resetAll.addEventListener('click', () => {
-        state = defaultState();
-        saveState();
-        render();
-        showToast('تمت استعادة البيانات الافتراضية');
+        const modal = document.getElementById('wipeModal');
+        if (modal) modal.classList.remove('hidden');
       });
     }
 
@@ -2647,7 +2674,7 @@
     // Static navigation listeners
     document.querySelectorAll('[data-tab]').forEach(btn => {
       btn.addEventListener('click', () => {
-        stopVoiceListening(true); stopQuranAudio();
+        stopVoiceListening(true);
         state.activeTab = btn.dataset.tab;
         state.flipped = false;
         render();
@@ -2660,7 +2687,55 @@
       render();
     });
 
+    document.getElementById('quickLockBtn').addEventListener('click', () => {
+      appUnlocked = false;
+      document.getElementById('unlockPinInput').value = '';
+      document.getElementById('unlockErrorMsg').classList.add('hidden');
+      updateLockScreenUI();
+    });
+
+    document.getElementById('unlockForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const inp = document.getElementById('unlockPinInput');
+      const err = document.getElementById('unlockErrorMsg');
+      const pin = (inp.value || '').trim();
+      const computed = await hashPinSecure(pin, state.pinSalt || '');
+      if (computed === state.pinHash) {
+        appUnlocked = true;
+        err.classList.add('hidden');
+        inp.value = '';
+        updateLockScreenUI();
+        showToast('تم فتح التطبيق بنجاح ✓');
+      } else {
+        err.classList.remove('hidden');
+        inp.value = '';
+        inp.focus();
+      }
+    });
+
+    document.getElementById('cancelWipeBtn').addEventListener('click', () => {
+      document.getElementById('wipeModal').classList.add('hidden');
+    });
+
+    document.getElementById('confirmWipeBtn').addEventListener('click', async () => {
+      document.getElementById('wipeModal').classList.add('hidden');
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      try {
+        const db = await openPdfDB();
+        const tx = db.transaction([PDF_STORE_NAME, QURAN_STORE_NAME], 'readwrite');
+        tx.objectStore(PDF_STORE_NAME).clear();
+        tx.objectStore(QURAN_STORE_NAME).clear();
+      } catch (e) {}
+      state = defaultState();
+      appUnlocked = true;
+      saveState();
+      updateLockScreenUI();
+      render();
+      showToast('تم مسح جميع البيانات بأمان ✓');
+    });
+
     window.addEventListener('DOMContentLoaded', () => {
+      updateLockScreenUI();
       render();
       hydrateSavedPdfUrls();
       loadAllSavedSurahsFromDB();
