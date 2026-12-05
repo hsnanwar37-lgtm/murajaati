@@ -505,7 +505,17 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return defaultState();
         const parsed = JSON.parse(raw);
-        return { ...defaultState(), ...parsed };
+        const restored = { ...defaultState(), ...parsed };
+        // حالات التحميل والاستماع مؤقتة ولا يجوز استعادتها بعد إغلاق أو تعليق المتصفح.
+        restored.quranLoading = false;
+        restored.quranFullDownloading = false;
+        restored.pdfExtracting = false;
+        restored.pdfProgressText = '';
+        restored.isListening = false;
+        restored.voiceTarget = null;
+        restored.kidsReading = false;
+        restored.kidsActiveLineIdx = -1;
+        return restored;
       } catch (e) {
         return defaultState();
       }
@@ -630,7 +640,10 @@
         const local = await loadOfflineQuranData();
         let d = local && Array.isArray(local.surahs) ? local.surahs.find(s => s.number === num) : null;
         if (!d) {
-          const resp = await fetch(`https://api.alquran.cloud/v1/surah/${num}/quran-uthmani`);
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 8000);
+          const resp = await fetch(`https://api.alquran.cloud/v1/surah/${num}/quran-uthmani`, { signal: controller.signal });
+          clearTimeout(timeout);
           if (!resp.ok) throw new Error('HTTP ' + resp.status);
           const json = await resp.json();
           d = json.data;
