@@ -1,0 +1,1588 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#059669" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="مراجعتي" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>مراجعتي — التطبيق التعليمي ومراجعة الحفظ</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --accent: #059669;
+      --accent-soft: #ecfdf5;
+      --accent-dark: #047857;
+    }
+    body {
+      font-family: 'Segoe UI', 'Geeza Pro', 'SF Pro Arabic', Tahoma, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .accent-bg { background-color: var(--accent); }
+    .accent-bg:hover { background-color: var(--accent-dark); }
+    .accent-text { color: var(--accent); }
+    .accent-soft-bg { background-color: var(--accent-soft); }
+    .accent-border { border-color: var(--accent); }
+    .quran-text {
+      font-family: 'Amiri', 'Traditional Arabic', 'Geeza Pro', 'Segoe UI', serif;
+      line-height: 2.2;
+    }
+    .masked-ayah {
+      filter: blur(7px);
+      user-select: none;
+      transition: filter 0.2s ease;
+    }
+    .masked-ayah.revealed {
+      filter: blur(0);
+      user-select: text;
+    }
+    .toast-enter {
+      animation: slideUp 0.25s ease-out forwards;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translate(-50%, 14px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+  </style>
+</head>
+<body id="appBody" class="bg-slate-50 text-slate-900 min-h-screen transition-colors duration-200">
+  <div class="min-h-screen flex flex-col md:flex-row">
+    <!-- Desktop Sidebar Navigation -->
+    <aside id="desktopSidebar" class="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 md:right-0 border-l bg-white border-slate-200 z-30">
+      <div class="p-5 border-b border-slate-200/70 flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl accent-bg text-white flex items-center justify-center shadow-sm shrink-0">
+          <i data-lucide="book-open-check" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 id="sidebarAppName" class="font-extrabold text-base truncate">مراجعتي</h1>
+          <p class="text-[11px] text-slate-500">التعلم ومراجعة الحفظ</p>
+        </div>
+      </div>
+
+      <nav class="flex-1 p-3 space-y-1">
+        <button type="button" data-tab="home" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition">
+          <i data-lucide="home" class="w-5 h-5"></i>
+          <span>الرئيسية</span>
+        </button>
+        <button type="button" data-tab="library" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition">
+          <i data-lucide="library" class="w-5 h-5"></i>
+          <span>الكتب والملفات والقرآن</span>
+        </button>
+        <button type="button" data-tab="review" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-bold transition">
+          <span class="flex items-center gap-3">
+            <i data-lucide="layers" class="w-5 h-5"></i>
+            <span>المراجعة والاختبار</span>
+          </span>
+          <span id="sidebarDueBadge" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-rose-500 text-white">4</span>
+        </button>
+        <button type="button" data-tab="progress" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition">
+          <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+          <span>التقدم والجدول</span>
+        </button>
+        <button type="button" data-tab="settings" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition">
+          <i data-lucide="settings" class="w-5 h-5"></i>
+          <span>الإعدادات والمظهر</span>
+        </button>
+      </nav>
+
+      <div class="p-4 border-t border-slate-200/70">
+        <div class="rounded-xl accent-soft-bg p-3 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <i data-lucide="flame" class="w-5 h-5 text-amber-500"></i>
+            <div>
+              <div class="text-xs font-extrabold">سلسلة الالتزام</div>
+              <div id="sidebarStreak" class="text-[11px] text-slate-500">5 أيام متواصلة</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main App Container -->
+    <div class="flex-1 md:pr-64 flex flex-col min-h-screen pb-20 md:pb-6">
+      <!-- Top Bar -->
+      <header id="topBar" class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="md:hidden w-9 h-9 rounded-xl accent-bg text-white flex items-center justify-center shrink-0">
+            <i data-lucide="book-open-check" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <h2 id="pageTitle" class="text-base sm:text-lg font-extrabold truncate">الرئيسية</h2>
+            <p id="pageSubtitle" class="text-xs text-slate-500 hidden sm:block">تابع حفظك اليومي ومكتبتك في مكان واحد</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="mobileStreakPill" class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-600 flex items-center gap-1">
+            <i data-lucide="flame" class="w-3.5 h-3.5"></i>
+            <span id="topStreakNum">5 أيام</span>
+          </span>
+          <button id="quickThemeBtn" type="button" class="p-2 rounded-xl border border-slate-200/70 hover:bg-slate-100/70 transition" title="تبديل المظهر">
+            <i id="quickThemeIcon" data-lucide="moon" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Dynamic Page Content -->
+      <main id="mainContent" class="max-w-4xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5 flex-1"></main>
+    </div>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav id="mobileBottomNav" class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-5 px-1 py-1.5">
+      <button type="button" data-tab="home" class="mob-nav-item flex flex-col items-center justify-center py-1 rounded-lg transition">
+        <i data-lucide="home" class="w-5 h-5"></i>
+        <span class="text-[10px] font-bold mt-0.5">الرئيسية</span>
+      </button>
+      <button type="button" data-tab="library" class="mob-nav-item flex flex-col items-center justify-center py-1 rounded-lg transition">
+        <i data-lucide="library" class="w-5 h-5"></i>
+        <span class="text-[10px] font-bold mt-0.5">المكتبة</span>
+      </button>
+      <button type="button" data-tab="review" class="mob-nav-item relative flex flex-col items-center justify-center py-1 rounded-lg transition">
+        <i data-lucide="layers" class="w-5 h-5"></i>
+        <span class="text-[10px] font-bold mt-0.5">المراجعة</span>
+        <span id="mobDueBadge" class="absolute top-0.5 left-3 min-w-[16px] h-4 px-1 text-[9px] font-bold rounded-full bg-rose-500 text-white flex items-center justify-center">4</span>
+      </button>
+      <button type="button" data-tab="progress" class="mob-nav-item flex flex-col items-center justify-center py-1 rounded-lg transition">
+        <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+        <span class="text-[10px] font-bold mt-0.5">التقدم</span>
+      </button>
+      <button type="button" data-tab="settings" class="mob-nav-item flex flex-col items-center justify-center py-1 rounded-lg transition">
+        <i data-lucide="settings" class="w-5 h-5"></i>
+        <span class="text-[10px] font-bold mt-0.5">الإعدادات</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl shadow-lg"></div>
+
+  <script>
+    const STORAGE_KEY = 'murajaati_app_state_v1';
+
+    const PALETTES = [
+      { id: 'emerald', name: 'أخضر زمردي', hex: '#059669', dark: '#047857', soft: '#ecfdf5' },
+      { id: 'blue', name: 'أزرق أكاديمي', hex: '#2563eb', dark: '#1d4ed8', soft: '#eff6ff' },
+      { id: 'violet', name: 'بنفسجي عصري', hex: '#7c3aed', dark: '#6d28d9', soft: '#f5f3ff' },
+      { id: 'amber', name: 'ذهبي دافئ', hex: '#d97706', dark: '#b45309', soft: '#fffbeb' },
+      { id: 'rose', name: 'وردي هادئ', hex: '#e11d48', dark: '#be123c', soft: '#fff1f2' }
+    ];
+
+    function defaultState() {
+      return {
+        appName: 'مراجعتي',
+        colorId: 'emerald',
+        theme: 'light',
+        activeTab: 'home',
+        librarySection: 'quran', // 'quran' | 'books' | 'files'
+        selectedSurahId: 'fatiha',
+        quranHideMode: false,
+        revealedAyahs: {},
+        selectedBookId: null,
+        selectedFileId: null,
+        reviewMode: 'flashcards', // 'flashcards' | 'quiz'
+        quizType: 'mcq', // 'mcq' | 'typing'
+        quizIndex: 0,
+        quizAnswered: false,
+        quizSelected: null,
+        quizInput: '',
+        quizLastCorrect: null,
+        quizScore: 0,
+        quizMistakes: [],
+        quizOptions: [],
+        activeDeckFilter: 'all',
+        flipped: false,
+        dailyGoal: 15,
+        reviewedToday: 4,
+        streakDays: 5,
+        weeklyActivity: [
+          { day: 'سبت', count: 8 },
+          { day: 'أحد', count: 12 },
+          { day: 'إثنين', count: 6 },
+          { day: 'ثلاثاء', count: 14 },
+          { day: 'أربعاء', count: 10 },
+          { day: 'خميس', count: 11 },
+          { day: 'اليوم', count: 4 }
+        ],
+        surahs: [
+          {
+            id: 'fatiha',
+            name: 'سورة الفاتحة',
+            type: 'مكية',
+            ayahs: [
+              'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+              'الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ',
+              'الرَّحْمَٰنِ الرَّحِيمِ',
+              'مَالِكِ يَوْمِ الدِّينِ',
+              'إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ',
+              'اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ',
+              'صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْضُوبِ عَلَيْهِمْ وَلَا الضَّالِّينَ'
+            ]
+          },
+          {
+            id: 'ikhlas',
+            name: 'سورة الإخلاص',
+            type: 'مكية',
+            ayahs: [
+              'قُلْ هُوَ اللَّهُ أَحَدٌ',
+              'اللَّهُ الصَّمَدُ',
+              'لَمْ يَلِدْ وَلَمْ يُولَدْ',
+              'وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ'
+            ]
+          },
+          {
+            id: 'asr',
+            name: 'سورة العصر',
+            type: 'مكية',
+            ayahs: [
+              'وَالْعَصْرِ',
+              'إِنَّ الْإِنسَانَ لَفِي خُسْرٍ',
+              'إِلَّا الَّذِينَ آمَنُوا وَعَمِلُوا الصَّالِحَاتِ وَتَوَاصَوْا بِالْحَقِّ وَتَوَاصَوْا بِالصَّبْرِ'
+            ]
+          },
+          {
+            id: 'kawthar',
+            name: 'سورة الكوثر',
+            type: 'مكية',
+            ayahs: [
+              'إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ',
+              'فَصَلِّ لِرَبِّكَ وَانْحَرْ',
+              'إِنَّ شَانِئَكَ هُوَ الْأَبْتَرُ'
+            ]
+          }
+        ],
+        books: [
+          {
+            id: 'book1',
+            title: 'ملخص الأحياء — تركيب الخلية',
+            category: 'مواد دراسية',
+            content: 'الميتوكوندريا هي بيوت الطاقة في الخلية وتنتج جزيئات ATP.\nالنواة تحتوي على المادة الوراثية DNA وتتحكم في أنشطة الخلية.\nالرايبوسومات مسؤولة عن بناء البروتينات داخل الخلية.'
+          },
+          {
+            id: 'book2',
+            title: 'قواعد اللغة الإنجليزية الأساسية',
+            category: 'لغات',
+            content: 'المضارع البسيط يُستخدم للتعبير عن الحقائق والعادات اليومية.\nالمضارع المستمر يتكون من am/is/are + الفعل مع ing.\nالماضي البسيط يُستخدم لحدث انتهى تماماً في الماضي.'
+          }
+        ],
+        files: [
+          {
+            id: 'file1',
+            name: 'ملاحظات_المراجعة_السريعة.txt',
+            size: '1.2 KB',
+            type: 'text',
+            content: 'خطوات الحفظ الفعّال:\n1. افهم المعنى العام قبل التكرار.\n2. قسّم النص إلى مقاطع قصيرة.\n3. اختبر نفسك بدون النظر للنص (الاسترجاع النشط).\n4. راجع بعد يوم، ثم 3 أيام، ثم أسبوع.'
+          }
+        ],
+        decks: [
+          { id: 'quran', title: 'القرآن الكريم', total: 4, mastered: 2 },
+          { id: 'books', title: 'الكتب والملخصات', total: 3, mastered: 1 },
+          { id: 'files', title: 'ملفات وملاحظات', total: 2, mastered: 1 }
+        ],
+        cards: [
+          { id: 1, deckId: 'quran', front: 'أكمل الآية: ﴿وَالْعَصْرِ ۝ ...﴾', back: 'إِنَّ الْإِنسَانَ لَفِي خُسْرٍ', due: true },
+          { id: 2, deckId: 'quran', front: 'أكمل الآية: ﴿إِنَّا أَعْطَيْنَاكَ الْكَوْثَرَ ۝ ...﴾', back: 'فَصَلِّ لِرَبِّكَ وَانْحَرْ', due: true },
+          { id: 3, deckId: 'books', front: 'ما وظيفة الميتوكوندريا في الخلية؟', back: 'إنتاج الطاقة (ATP) وتُسمى بيوت الطاقة في الخلية.', due: true },
+          { id: 4, deckId: 'files', front: 'ما هو الاسترجاع النشط في الحفظ؟', back: 'اختبار نفسك في المعلومة بدون النظر للنص لتثبيتها في الذاكرة.', due: true }
+        ]
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        return { ...defaultState(), ...parsed };
+      } catch (e) {
+        return defaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        const copy = { ...state };
+        // Do not persist temporary blob URLs for uploaded PDFs
+        copy.files = state.files.map(f => ({ ...f, blobUrl: undefined }));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(copy));
+      } catch (e) {
+        // Ignore storage quota or sandbox restrictions
+      }
+    }
+
+    let state = loadState();
+    let toastTimer = null;
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      el.classList.remove('toast-enter');
+      void el.offsetWidth;
+      el.classList.add('toast-enter');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function applyThemeVariables() {
+      const palette = PALETTES.find(p => p.id === state.colorId) || PALETTES[0];
+      const root = document.documentElement;
+      root.style.setProperty('--accent', palette.hex);
+      root.style.setProperty('--accent-dark', palette.dark);
+      root.style.setProperty('--accent-soft', state.theme === 'dark' ? 'rgba(255,255,255,0.08)' : palette.soft);
+    }
+
+    function cls() {
+      const dark = state.theme === 'dark';
+      return {
+        dark,
+        body: dark ? 'bg-slate-950 text-slate-100' : 'bg-slate-50 text-slate-900',
+        surface: dark ? 'bg-slate-900 border-slate-800 text-slate-100' : 'bg-white border-slate-200 text-slate-900',
+        muted: dark ? 'text-slate-400' : 'text-slate-500',
+        input: dark ? 'bg-slate-800 border-slate-700 text-white placeholder-slate-400' : 'bg-slate-50 border-slate-200 text-slate-900 placeholder-slate-400',
+        chipIdle: dark ? 'bg-slate-800 text-slate-300 border border-slate-700' : 'bg-white text-slate-600 border border-slate-200',
+        subtleBg: dark ? 'bg-slate-800/70' : 'bg-slate-100'
+      };
+    }
+
+    function normalizeArabic(text) {
+      return String(text || '')
+        .replace(/[\u064B-\u065F\u0670﴿﴾«».,،؟?!:()\[\]]/g, '')
+        .replace(/[أإآ]/g, 'ا')
+        .replace(/ة/g, 'ه')
+        .replace(/ى/g, 'ي')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+    }
+
+    function getDueCards() {
+      return state.cards.filter(c => c.due && (state.activeDeckFilter === 'all' || c.deckId === state.activeDeckFilter));
+    }
+
+    function getFilteredAllCards() {
+      return state.cards.filter(c => state.activeDeckFilter === 'all' || c.deckId === state.activeDeckFilter);
+    }
+
+    function buildQuizOptions(card) {
+      const pool = state.cards.filter(c => c.id !== card.id).map(c => c.back);
+      const fallback = [
+        'نص مختلف عن الإجابة الصحيحة المطلوبة',
+        'معلومة غير مطابقة للبطاقة الحالية',
+        'إجابة أخرى غير صحيحة'
+      ];
+      const distractors = [];
+      for (const item of pool) {
+        if (item !== card.back && !distractors.includes(item)) distractors.push(item);
+        if (distractors.length === 3) break;
+      }
+      for (const fb of fallback) {
+        if (distractors.length === 3) break;
+        if (!distractors.includes(fb) && fb !== card.back) distractors.push(fb);
+      }
+      const opts = [card.back, ...distractors.slice(0, 3)];
+      for (let i = opts.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [opts[i], opts[j]] = [opts[j], opts[i]];
+      }
+      return opts;
+    }
+
+    function startQuizSession() {
+      state.quizIndex = 0;
+      state.quizAnswered = false;
+      state.quizSelected = null;
+      state.quizInput = '';
+      state.quizLastCorrect = null;
+      state.quizScore = 0;
+      state.quizMistakes = [];
+      const cards = getFilteredAllCards();
+      state.quizOptions = cards.length ? buildQuizOptions(cards[0]) : [];
+    }
+
+    /* ---------------- SCREENS ---------------- */
+
+    function renderHome(c) {
+      const totalDue = state.cards.filter(x => x.due).length;
+      const pct = Math.min(100, Math.round((state.reviewedToday / Math.max(1, state.dailyGoal)) * 100));
+
+      return `
+        <!-- Hero Banner -->
+        <section class="rounded-2xl accent-bg text-white p-5 sm:p-6 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-xs opacity-90">هدف المراجعة اليومي</div>
+              <div class="text-2xl font-extrabold mt-0.5">${state.reviewedToday} من ${state.dailyGoal} بطاقة</div>
+            </div>
+            <div class="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center font-extrabold text-base">
+              ${pct}%
+            </div>
+          </div>
+          <div class="w-full h-2.5 bg-white/25 rounded-full overflow-hidden">
+            <div class="h-full bg-white rounded-full transition-all duration-300" style="width:${pct}%"></div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <button type="button" id="homeStartReviewBtn" class="py-2.5 px-3 text-xs sm:text-sm font-bold bg-white accent-text rounded-xl shadow-sm hover:opacity-95 transition flex items-center justify-center gap-2">
+              <i data-lucide="play" class="w-4 h-4"></i>
+              <span>${totalDue > 0 ? `ابدأ المراجعة (${totalDue})` : 'إعادة المراجعة'}</span>
+            </button>
+            <button type="button" id="homeStartQuizBtn" class="py-2.5 px-3 text-xs sm:text-sm font-bold bg-white/20 text-white border border-white/30 rounded-xl hover:bg-white/30 transition flex items-center justify-center gap-2">
+              <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+              <span>اختبار الحفظ</span>
+            </button>
+            <button type="button" id="homeOpenLibraryBtn" class="py-2.5 px-3 text-xs sm:text-sm font-bold bg-white/15 text-white border border-white/25 rounded-xl hover:bg-white/25 transition flex items-center justify-center gap-2">
+              <i data-lucide="book-plus" class="w-4 h-4"></i>
+              <span>إضافة كتاب / قرآن</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Quick Library Overview Cards -->
+        <section class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <button type="button" data-jump-lib="quran" class="text-right rounded-2xl border ${c.surface} p-4 hover:border-emerald-500 transition flex items-center gap-3.5 shadow-sm">
+            <div class="w-11 h-11 rounded-xl accent-soft-bg accent-text flex items-center justify-center shrink-0">
+              <i data-lucide="book-open" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="text-sm font-extrabold">القرآن الكريم</div>
+              <div class="text-xs ${c.muted}">${state.surahs.length} سور جاهزة للحفظ</div>
+            </div>
+          </button>
+          <button type="button" data-jump-lib="books" class="text-right rounded-2xl border ${c.surface} p-4 hover:border-emerald-500 transition flex items-center gap-3.5 shadow-sm">
+            <div class="w-11 h-11 rounded-xl bg-blue-500/15 text-blue-600 flex items-center justify-center shrink-0">
+              <i data-lucide="book-marked" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="text-sm font-extrabold">الكتب والملخصات</div>
+              <div class="text-xs ${c.muted}">${state.books.length} كتب ومواد دراسية</div>
+            </div>
+          </button>
+          <button type="button" data-jump-lib="files" class="text-right rounded-2xl border ${c.surface} p-4 hover:border-emerald-500 transition flex items-center gap-3.5 shadow-sm">
+            <div class="w-11 h-11 rounded-xl bg-violet-500/15 text-violet-600 flex items-center justify-center shrink-0">
+              <i data-lucide="file-text" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="text-sm font-extrabold">الملفات المرفوعة</div>
+              <div class="text-xs ${c.muted}">${state.files.length} ملفات وملاحظات</div>
+            </div>
+          </button>
+        </section>
+
+        <!-- Decks & Quick Add Card -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div class="lg:col-span-7 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-extrabold">مجموعات المراجعة والحفظ</h3>
+              <span class="text-xs ${c.muted}">${state.cards.length} بطاقة إجمالاً</span>
+            </div>
+            ${state.decks.map(deck => {
+              const deckCards = state.cards.filter(x => x.deckId === deck.id);
+              const deckDue = deckCards.filter(x => x.due).length;
+              const deckPct = deckCards.length ? Math.round(((deckCards.length - deckDue) / deckCards.length) * 100) : 0;
+              return `
+                <button type="button" data-open-deck="${deck.id}" class="w-full text-right rounded-2xl border ${c.surface} p-4 shadow-sm hover:border-slate-400 transition space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="text-sm font-bold">${escapeHtml(deck.title)}</div>
+                    <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${deckDue > 0 ? 'accent-soft-bg accent-text' : 'bg-slate-200/60 text-slate-500'}">
+                      ${deckDue > 0 ? `${deckDue} للمراجعة` : 'مكتمل اليوم'}
+                    </span>
+                  </div>
+                  <div class="flex items-center gap-3">
+                    <div class="flex-1 h-2 rounded-full bg-slate-200/70 overflow-hidden">
+                      <div class="h-full accent-bg rounded-full transition-all" style="width:${deckPct}%"></div>
+                    </div>
+                    <span class="text-xs font-semibold ${c.muted}">${deckPct}%</span>
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <form id="quickAddCardForm" class="lg:col-span-5 rounded-2xl border ${c.surface} p-4 sm:p-5 shadow-sm space-y-3">
+            <div class="text-sm font-extrabold flex items-center gap-2">
+              <i data-lucide="plus-circle" class="w-4 h-4 accent-text"></i>
+              <span>إضافة بطاقة حفظ سريعة</span>
+            </div>
+            <select id="cardDeckSelect" class="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none">
+              ${state.decks.map(d => `<option value="${d.id}">${escapeHtml(d.title)}</option>`).join('')}
+            </select>
+            <input id="cardFrontInput" type="text" placeholder="السؤال أو بداية الآية أو المصطلح..."
+              class="w-full px-3 py-2.5 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none" />
+            <textarea id="cardBackInput" rows="2" placeholder="الإجابة أو تكملة الآية..."
+              class="w-full px-3 py-2.5 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none resize-none"></textarea>
+            <button type="submit" class="w-full py-2.5 text-xs sm:text-sm font-bold text-white accent-bg rounded-xl transition shadow-sm">
+              حفظ البطاقة للمراجعة
+            </button>
+          </form>
+        </section>
+      `;
+    }
+
+    function renderLibrary(c) {
+      const sectionTabs = `
+        <div class="grid grid-cols-3 gap-2 p-1.5 rounded-2xl ${c.subtleBg}">
+          <button type="button" data-lib-sec="quran" class="py-2 text-xs sm:text-sm font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${state.librarySection === 'quran' ? 'accent-bg text-white shadow-sm' : c.muted}">
+            <i data-lucide="book-open" class="w-4 h-4"></i>
+            <span>القرآن الكريم</span>
+          </button>
+          <button type="button" data-lib-sec="books" class="py-2 text-xs sm:text-sm font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${state.librarySection === 'books' ? 'accent-bg text-white shadow-sm' : c.muted}">
+            <i data-lucide="book-marked" class="w-4 h-4"></i>
+            <span>الكتب</span>
+          </button>
+          <button type="button" data-lib-sec="files" class="py-2 text-xs sm:text-sm font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${state.librarySection === 'files' ? 'accent-bg text-white shadow-sm' : c.muted}">
+            <i data-lucide="file-up" class="w-4 h-4"></i>
+            <span>الملفات</span>
+          </button>
+        </div>
+      `;
+
+      if (state.librarySection === 'quran') {
+        const surah = state.surahs.find(s => s.id === state.selectedSurahId) || state.surahs[0];
+        return `
+          ${sectionTabs}
+
+          <!-- Surah Selector -->
+          <div class="flex flex-wrap gap-2">
+            ${state.surahs.map(s => `
+              <button type="button" data-select-surah="${s.id}" class="px-3.5 py-2 text-xs sm:text-sm font-bold rounded-xl transition ${surah && s.id === surah.id ? 'accent-bg text-white shadow-sm' : c.chipIdle}">
+                ${escapeHtml(s.name)}
+              </button>
+            `).join('')}
+          </div>
+
+          ${surah ? `
+            <div class="rounded-2xl border ${c.surface} p-5 shadow-sm space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/60 pb-3">
+                <div>
+                  <h3 class="text-base sm:text-lg font-extrabold">${escapeHtml(surah.name)}</h3>
+                  <p class="text-xs ${c.muted}">${escapeHtml(surah.type)} • ${surah.ayahs.length} آيات</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" id="toggleQuranHideBtn" class="px-3 py-1.5 text-xs font-bold rounded-xl border transition flex items-center gap-1.5 ${state.quranHideMode ? 'accent-bg text-white border-transparent' : c.chipIdle}">
+                    <i data-lucide="${state.quranHideMode ? 'eye' : 'eye-off'}" class="w-4 h-4"></i>
+                    <span>${state.quranHideMode ? 'إظهار كل الآيات' : 'إخفاء للتسميع'}</span>
+                  </button>
+                  <button type="button" id="convertSurahToCardsBtn" class="px-3 py-1.5 text-xs font-bold text-white accent-bg rounded-xl transition flex items-center gap-1.5">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    <span>تحويل لبطاقات اختبار</span>
+                  </button>
+                </div>
+              </div>
+
+              ${state.quranHideMode ? `<p class="text-xs accent-text font-semibold">وضع التسميع مفعّل: اضغط على أي آية مخفية لكشفها والتأكد من حفظك.</p>` : ''}
+
+              <div class="space-y-2.5">
+                ${surah.ayahs.map((ayah, idx) => {
+                  const key = `${surah.id}_${idx}`;
+                  const isRevealed = !state.quranHideMode || !!state.revealedAyahs[key];
+                  return `
+                    <button type="button" data-reveal-ayah="${key}" class="w-full text-right rounded-xl border border-slate-200/60 p-3.5 ${c.subtleBg} hover:border-emerald-500/60 transition flex items-start gap-3">
+                      <span class="w-7 h-7 rounded-full accent-soft-bg accent-text text-xs font-extrabold flex items-center justify-center shrink-0 mt-1">${idx + 1}</span>
+                      <span class="quran-text text-lg sm:text-xl flex-1 ${state.quranHideMode ? (isRevealed ? 'masked-ayah revealed' : 'masked-ayah') : ''}">
+                        ${escapeHtml(ayah)}
+                      </span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Add Custom Surah / Quran Passage -->
+          <form id="addSurahForm" class="rounded-2xl border ${c.surface} p-5 shadow-sm space-y-3">
+            <h3 class="text-sm font-extrabold flex items-center gap-2">
+              <i data-lucide="plus-circle" class="w-4 h-4 accent-text"></i>
+              <span>إضافة سورة أو ورد قرآني جديد للحفظ</span>
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <input id="newSurahName" type="text" placeholder="اسم السورة أو المقطع (مثلاً: سورة الضحى)"
+                class="sm:col-span-2 px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none" />
+              <input id="newSurahType" type="text" placeholder="مكية / مدنية / ورد يومي"
+                class="px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none" />
+            </div>
+            <textarea id="newSurahAyahs" rows="4" placeholder="اكتب كل آية في سطر مستقل..."
+              class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none"></textarea>
+            <button type="submit" class="px-5 py-2.5 text-xs sm:text-sm font-bold text-white accent-bg rounded-xl transition">
+              حفظ السورة في مكتبة القرآن
+            </button>
+          </form>
+        `;
+      }
+
+      if (state.librarySection === 'books') {
+        const activeBook = state.books.find(b => b.id === state.selectedBookId) || state.books[0];
+        return `
+          ${sectionTabs}
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div class="lg:col-span-5 space-y-2.5">
+              <h3 class="text-sm font-extrabold">كتبي وملخصاتي (${state.books.length})</h3>
+              ${state.books.map(b => `
+                <button type="button" data-select-book="${b.id}" class="w-full text-right rounded-2xl border p-3.5 transition ${activeBook && activeBook.id === b.id ? 'accent-border accent-soft-bg' : c.surface}">
+                  <div class="text-sm font-bold">${escapeHtml(b.title)}</div>
+                  <div class="text-xs ${c.muted} mt-1">${escapeHtml(b.category)}</div>
+                </button>
+              `).join('')}
+            </div>
+
+            <div class="lg:col-span-7 space-y-4">
+              ${activeBook ? `
+                <div class="rounded-2xl border ${c.surface} p-5 shadow-sm space-y-3">
+                  <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 pb-3">
+                    <div>
+                      <h3 class="text-base font-extrabold">${escapeHtml(activeBook.title)}</h3>
+                      <span class="text-xs ${c.muted}">${escapeHtml(activeBook.category)}</span>
+                    </div>
+                    <button type="button" id="convertBookToCardsBtn" class="px-3 py-1.5 text-xs font-bold text-white accent-bg rounded-xl transition flex items-center gap-1.5">
+                      <i data-lucide="layers" class="w-4 h-4"></i>
+                      <span>استخراج بطاقات مراجعة</span>
+                    </button>
+                  </div>
+                  <div class="text-sm leading-8 whitespace-pre-line">${escapeHtml(activeBook.content)}</div>
+                </div>
+              ` : ''}
+
+              <form id="addBookForm" class="rounded-2xl border ${c.surface} p-5 shadow-sm space-y-3">
+                <h3 class="text-sm font-extrabold flex items-center gap-2">
+                  <i data-lucide="book-plus" class="w-4 h-4 accent-text"></i>
+                  <span>إضافة كتاب أو ملخص دراسي جديد</span>
+                </h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <input id="newBookTitle" type="text" placeholder="عنوان الكتاب أو الفصل"
+                    class="px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none" />
+                  <input id="newBookCat" type="text" placeholder="التصنيف (مثلاً: تاريخ، طب، لغة)"
+                    class="px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none" />
+                </div>
+                <textarea id="newBookContent" rows="4" placeholder="أضف نص الكتاب أو النقاط المهمة (كل نقطة في سطر لتسهيل تحويلها لبطاقات)..."
+                  class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none"></textarea>
+                <button type="submit" class="px-5 py-2.5 text-xs sm:text-sm font-bold text-white accent-bg rounded-xl transition">
+                  حفظ الكتاب في المكتبة
+                </button>
+              </form>
+            </div>
+          </div>
+        `;
+      }
+
+      // Files section
+      const activeFile = state.files.find(f => f.id === state.selectedFileId) || state.files[0];
+      return `
+        ${sectionTabs}
+
+        <!-- Real File Upload Box -->
+        <div class="rounded-2xl border-2 border-dashed accent-border accent-soft-bg p-6 text-center space-y-3">
+          <div class="w-12 h-12 mx-auto rounded-2xl accent-bg text-white flex items-center justify-center shadow-sm">
+            <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <h3 class="text-sm sm:text-base font-extrabold">ارفع ملفاتك الدراسية من جهازك</h3>
+            <p class="text-xs ${c.muted} mt-1">يدعم ملفات النصوص (.txt, .md) وملفات PDF للمعاينة وإضافة ملاحظات الحفظ</p>
+          </div>
+          <label class="inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-bold text-white accent-bg rounded-xl cursor-pointer transition shadow-sm">
+            <i data-lucide="folder-plus" class="w-4 h-4"></i>
+            <span>اختر ملفاً من جهازك</span>
+            <input id="fileUploadInput" type="file" accept=".txt,.md,.pdf,.json" class="hidden" />
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div class="lg:col-span-5 space-y-2.5">
+            <h3 class="text-sm font-extrabold">ملفاتي (${state.files.length})</h3>
+            ${state.files.map(f => `
+              <div class="rounded-2xl border p-3.5 flex items-center justify-between gap-2 transition ${activeFile && activeFile.id === f.id ? 'accent-border accent-soft-bg' : c.surface}">
+                <button type="button" data-select-file="${f.id}" class="flex items-center gap-2.5 text-right flex-1 min-w-0">
+                  <i data-lucide="${f.type === 'pdf' ? 'file-text' : 'file-code'}" class="w-5 h-5 accent-text shrink-0"></i>
+                  <div class="min-w-0">
+                    <div class="text-xs sm:text-sm font-bold truncate">${escapeHtml(f.name)}</div>
+                    <div class="text-[11px] ${c.muted}">${escapeHtml(f.size)}</div>
+                  </div>
+                </button>
+                <button type="button" data-del-file="${f.id}" class="p-1.5 text-slate-400 hover:text-rose-500 transition" title="حذف الملف">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="lg:col-span-7">
+            ${activeFile ? `
+              <div class="rounded-2xl border ${c.surface} p-5 shadow-sm space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 pb-3">
+                  <h3 class="text-sm sm:text-base font-extrabold truncate">${escapeHtml(activeFile.name)}</h3>
+                  ${activeFile.type !== 'pdf' ? `
+                    <button type="button" id="convertFileToCardsBtn" class="px-3 py-1.5 text-xs font-bold text-white accent-bg rounded-xl transition flex items-center gap-1.5">
+                      <i data-lucide="sparkles" class="w-4 h-4"></i>
+                      <span>تحويل لبطاقات مراجعة</span>
+                    </button>
+                  ` : ''}
+                </div>
+                ${activeFile.type === 'pdf' ? (
+                  activeFile.blobUrl
+                    ? `<iframe src="${activeFile.blobUrl}" class="w-full h-96 rounded-xl border border-slate-200"></iframe>`
+                    : `<div class="p-6 text-center text-xs ${c.muted}">تم حفظ اسم ملف PDF. أعد رفعه لمعاينته مباشرة في هذه الجلسة.</div>`
+                ) : `
+                  <div class="text-sm leading-8 whitespace-pre-line max-h-96 overflow-y-auto">${escapeHtml(activeFile.content)}</div>
+                `}
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderQuizContent(c, filterBar) {
+      const cards = getFilteredAllCards();
+      if (!cards.length) {
+        return `${filterBar}<div class="rounded-2xl border ${c.surface} p-8 text-center text-sm ${c.muted}">لا توجد بطاقات في هذه المجموعة للاختبار.</div>`;
+      }
+
+      if (state.quizIndex >= cards.length) {
+        const pct = Math.round((state.quizScore / cards.length) * 100);
+        return `
+          ${filterBar}
+          <div class="rounded-2xl border ${c.surface} p-6 text-center space-y-4 max-w-xl mx-auto shadow-sm">
+            <div class="w-16 h-16 mx-auto rounded-full accent-soft-bg accent-text flex items-center justify-center font-extrabold text-xl">${pct}%</div>
+            <div>
+              <h3 class="text-base font-extrabold">انتهى اختبار الحفظ!</h3>
+              <p class="text-xs sm:text-sm ${c.muted} mt-1">أجبت بشكل صحيح على <span class="font-bold accent-text">${state.quizScore}</span> من <span class="font-bold">${cards.length}</span> أسئلة</p>
+            </div>
+            ${state.quizMistakes.length > 0 ? `
+              <div class="text-right space-y-2 pt-3 border-t border-slate-200/60">
+                <div class="text-xs font-bold text-rose-500">بطاقات تحتاج مراجعة (${state.quizMistakes.length}):</div>
+                ${state.quizMistakes.map(m => `
+                  <div class="text-xs p-3 rounded-xl bg-rose-500/10 text-rose-600 leading-relaxed">
+                    <div class="font-bold">${escapeHtml(m.front)}</div>
+                    <div class="opacity-90 mt-1">الإجابة الصحيحة: ${escapeHtml(m.back)}</div>
+                  </div>
+                `).join('')}
+              </div>
+              <button type="button" id="reviewMistakesBtn" class="w-full py-2.5 text-xs sm:text-sm font-bold text-white accent-bg rounded-xl transition">
+                مراجعة الأخطاء في البطاقات الآن
+              </button>
+            ` : `
+              <div class="text-xs sm:text-sm font-bold text-emerald-600 bg-emerald-500/10 py-2.5 px-4 rounded-xl">
+                ممتاز! إتقان كامل بدون أي أخطاء 🎉
+              </div>
+            `}
+            <button type="button" id="restartQuizBtn" class="w-full py-2.5 text-xs sm:text-sm font-bold border ${c.surface} rounded-xl hover:opacity-90 transition">
+              إعادة اختبار الحفظ
+            </button>
+          </div>
+        `;
+      }
+
+      const current = cards[state.quizIndex];
+      if (!state.quizOptions.length) state.quizOptions = buildQuizOptions(current);
+
+      return `
+        ${filterBar}
+        <div class="max-w-xl mx-auto space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div class="inline-flex ${c.subtleBg} p-1 rounded-xl">
+              <button type="button" data-quiz-type="mcq" class="px-3 py-1.5 text-xs font-bold rounded-lg transition ${state.quizType === 'mcq' ? 'accent-bg text-white' : c.muted}">اختيار متعدد</button>
+              <button type="button" data-quiz-type="typing" class="px-3 py-1.5 text-xs font-bold rounded-lg transition ${state.quizType === 'typing' ? 'accent-bg text-white' : c.muted}">تسميع كتابي</button>
+            </div>
+            <span class="text-xs font-bold ${c.muted}">سؤال ${state.quizIndex + 1} / ${cards.length}</span>
+          </div>
+
+          <div class="rounded-2xl border ${c.surface} p-5 space-y-2 shadow-sm">
+            <span class="text-xs font-bold px-2.5 py-0.5 rounded-full accent-soft-bg accent-text">اختبر حفظك</span>
+            <div class="text-base font-bold leading-relaxed">${escapeHtml(current.front)}</div>
+          </div>
+
+          ${state.quizType === 'mcq' ? `
+            <div class="space-y-2.5">
+              ${state.quizOptions.map((opt, idx) => {
+                let optCls = `border ${c.surface} hover:border-slate-400`;
+                if (state.quizAnswered) {
+                  if (opt === current.back) optCls = 'border-2 border-emerald-500 bg-emerald-500/15 text-emerald-700';
+                  else if (state.quizSelected === idx && opt !== current.back) optCls = 'border-2 border-rose-500 bg-rose-500/15 text-rose-600';
+                  else optCls = `border ${c.surface} opacity-55`;
+                }
+                return `
+                  <button type="button" data-mcq-idx="${idx}" ${state.quizAnswered ? 'disabled' : ''} class="w-full text-right rounded-2xl p-3.5 text-xs sm:text-sm font-semibold leading-relaxed transition ${optCls}">
+                    ${escapeHtml(opt)}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          ` : `
+            <form id="quizTypingForm" class="space-y-3">
+              <textarea id="quizTypingInput" rows="3" ${state.quizAnswered ? 'disabled' : ''} placeholder="اكتب الإجابة أو الآية مما حفظته..."
+                class="w-full p-3.5 text-xs sm:text-sm rounded-2xl border ${c.input} focus:outline-none resize-none">${escapeHtml(state.quizInput)}</textarea>
+              ${!state.quizAnswered ? `
+                <button type="submit" class="w-full py-3 text-xs sm:text-sm font-bold text-white accent-bg rounded-xl transition">تحقق من الحفظ</button>
+              ` : `
+                <div class="rounded-2xl p-4 text-xs sm:text-sm space-y-1.5 ${state.quizLastCorrect ? 'bg-emerald-500/15 text-emerald-700 border border-emerald-500/40' : 'bg-rose-500/15 text-rose-600 border border-rose-500/40'}">
+                  <div class="font-extrabold">${state.quizLastCorrect ? 'إجابة صحيحة! أحسنت ✓' : 'تحتاج لمراجعة هذه النقطة:'}</div>
+                  <div class="leading-relaxed"><strong>النص الصحيح:</strong> ${escapeHtml(current.back)}</div>
+                </div>
+              `}
+            </form>
+          `}
+
+          ${state.quizAnswered ? `
+            <button type="button" id="nextQuizBtn" class="w-full py-3 text-xs sm:text-sm font-bold text-white accent-bg rounded-xl transition flex items-center justify-center gap-2">
+              <span>${state.quizIndex + 1 < cards.length ? 'السؤال التالي' : 'عرض نتيجة الاختبار'}</span>
+              <i data-lucide="arrow-left" class="w-4 h-4"></i>
+            </button>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderReview(c) {
+      const modeSwitch = `
+        <div class="grid grid-cols-2 gap-2 p-1.5 rounded-2xl ${c.subtleBg}">
+          <button type="button" data-review-mode="flashcards" class="py-2 text-xs sm:text-sm font-bold rounded-xl transition flex items-center justify-center gap-2 ${state.reviewMode === 'flashcards' ? 'accent-bg text-white shadow-sm' : c.muted}">
+            <i data-lucide="layers" class="w-4 h-4"></i>
+            <span>بطاقات المراجعة</span>
+          </button>
+          <button type="button" data-review-mode="quiz" class="py-2 text-xs sm:text-sm font-bold rounded-xl transition flex items-center justify-center gap-2 ${state.reviewMode === 'quiz' ? 'accent-bg text-white shadow-sm' : c.muted}">
+            <i data-lucide="clipboard-check" class="w-4 h-4"></i>
+            <span>اختبار الحفظ</span>
+          </button>
+        </div>
+      `;
+
+      const filterBar = modeSwitch + `
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-filter-deck="all" class="filter-deck-btn px-3 py-1.5 text-xs font-bold rounded-xl transition ${state.activeDeckFilter === 'all' ? 'accent-bg text-white' : c.chipIdle}">الكل (${state.cards.length})</button>
+          ${state.decks.map(d => `
+            <button type="button" data-filter-deck="${d.id}" class="filter-deck-btn px-3 py-1.5 text-xs font-bold rounded-xl transition ${state.activeDeckFilter === d.id ? 'accent-bg text-white' : c.chipIdle}">
+              ${escapeHtml(d.title)}
+            </button>
+          `).join('')}
+        </div>
+      `;
+
+      if (state.reviewMode === 'quiz') return renderQuizContent(c, filterBar);
+
+      const dueCards = getDueCards();
+      const current = dueCards[0];
+      if (!current) {
+        return `
+          ${filterBar}
+          <div class="rounded-2xl border ${c.surface} p-8 text-center space-y-3 max-w-lg mx-auto shadow-sm">
+            <div class="w-16 h-16 mx-auto rounded-full accent-soft-bg accent-text flex items-center justify-center">
+              <i data-lucide="award" class="w-8 h-8"></i>
+            </div>
+            <h3 class="text-base font-extrabold">أحسنت! أنهيت كل البطاقات المستحقة</h3>
+            <p class="text-xs sm:text-sm ${c.muted}">يمكنك الآن الانتقال إلى «اختبار الحفظ» أو إعادة جلسة المراجعة.</p>
+            <div class="flex flex-wrap justify-center gap-2 pt-2">
+              <button type="button" id="resetDueBtn" class="px-5 py-2.5 text-xs sm:text-sm font-bold text-white accent-bg rounded-xl transition">إعادة المراجعة</button>
+              <button type="button" id="switchToQuizFromDone" class="px-5 py-2.5 text-xs sm:text-sm font-bold border ${c.surface} rounded-xl transition">ابدأ اختبار الحفظ</button>
+            </div>
+          </div>
+        `;
+      }
+
+      const deck = state.decks.find(d => d.id === current.deckId);
+      return `
+        ${filterBar}
+        <div class="max-w-xl mx-auto space-y-4">
+          <div class="flex items-center justify-between text-xs ${c.muted}">
+            <span>${deck ? escapeHtml(deck.title) : 'مراجعة عامة'}</span>
+            <span class="font-bold">المتبقي للمراجعة: ${dueCards.length}</span>
+          </div>
+
+          <button type="button" id="flashcardBox" class="w-full text-center rounded-2xl border-2 ${state.flipped ? 'accent-border' : ''} ${c.surface} p-6 sm:p-8 min-h-[240px] flex flex-col items-center justify-center gap-4 shadow-sm transition">
+            <span class="text-xs font-bold px-3 py-1 rounded-full ${state.flipped ? 'accent-bg text-white' : 'accent-soft-bg accent-text'}">
+              ${state.flipped ? 'الإجابة الصحيحة' : 'السؤال / التذكّر'}
+            </span>
+            <div class="text-base sm:text-lg font-bold leading-relaxed">${escapeHtml(state.flipped ? current.back : current.front)}</div>
+            <span class="text-xs ${c.muted} flex items-center gap-1.5">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>${state.flipped ? 'اضغط للعودة إلى السؤال' : 'اضغط على البطاقة لإظهار الإجابة'}</span>
+            </span>
+          </button>
+
+          ${state.flipped ? `
+            <div class="space-y-2">
+              <div class="text-xs text-center ${c.muted}">قيّم مدى تذكّرك لهذه البطاقة:</div>
+              <div class="grid grid-cols-3 gap-2.5">
+                <button type="button" data-rate="hard" class="py-3 px-2 rounded-xl bg-rose-500/15 text-rose-600 hover:bg-rose-500/25 transition flex flex-col items-center">
+                  <span class="text-sm font-extrabold">صعب</span>
+                  <span class="text-[11px] opacity-80">أعد قريباً</span>
+                </button>
+                <button type="button" data-rate="good" class="py-3 px-2 rounded-xl bg-amber-500/15 text-amber-600 hover:bg-amber-500/25 transition flex flex-col items-center">
+                  <span class="text-sm font-extrabold">جيد</span>
+                  <span class="text-[11px] opacity-80">بعد يومين</span>
+                </button>
+                <button type="button" data-rate="easy" class="py-3 px-2 rounded-xl bg-emerald-500/15 text-emerald-600 hover:bg-emerald-500/25 transition flex flex-col items-center">
+                  <span class="text-sm font-extrabold">سهل</span>
+                  <span class="text-[11px] opacity-80">أُتقن ✓</span>
+                </button>
+              </div>
+            </div>
+          ` : `
+            <button type="button" id="revealAnswerBtn" class="w-full py-3 text-xs sm:text-sm font-bold text-white accent-bg rounded-xl transition shadow-sm">
+              إظهار الإجابة
+            </button>
+          `}
+        </div>
+      `;
+    }
+
+    function renderProgress(c) {
+      const totalCards = state.cards.length;
+      const mastered = state.cards.filter(x => !x.due).length;
+      const pct = totalCards ? Math.round((mastered / totalCards) * 100) : 0;
+      const maxVal = Math.max(10, ...state.weeklyActivity.map(w => w.count));
+
+      return `
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="rounded-2xl border ${c.surface} p-4 shadow-sm">
+            <div class="text-xs ${c.muted}">نسبة الإتقان الحالية</div>
+            <div class="text-2xl font-extrabold accent-text mt-1">${pct}%</div>
+            <div class="text-xs ${c.muted} mt-1">${mastered} من ${totalCards} بطاقة</div>
+          </div>
+          <div class="rounded-2xl border ${c.surface} p-4 shadow-sm">
+            <div class="text-xs ${c.muted}">سلسلة الالتزام</div>
+            <div class="text-2xl font-extrabold text-amber-500 mt-1">${state.streakDays} أيام</div>
+            <div class="text-xs ${c.muted} mt-1">مراجعة متواصلة</div>
+          </div>
+          <div class="rounded-2xl border ${c.surface} p-4 shadow-sm">
+            <div class="text-xs ${c.muted}">محتوى المكتبة</div>
+            <div class="text-2xl font-extrabold text-blue-600 mt-1">${state.surahs.length + state.books.length + state.files.length}</div>
+            <div class="text-xs ${c.muted} mt-1">سور، كتب، وملفات</div>
+          </div>
+        </div>
+
+        <div class="rounded-2xl border ${c.surface} p-5 shadow-sm space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold">نشاط المراجعة والاختبار الأسبوعي</h3>
+            <span class="text-xs ${c.muted}">عدد البطاقات المنجزة</span>
+          </div>
+          <div class="h-44 flex items-end justify-between gap-2 sm:gap-4 pt-4">
+            ${state.weeklyActivity.map((item, idx) => {
+              const hPct = Math.max(12, Math.round((item.count / maxVal) * 100));
+              const isToday = idx === state.weeklyActivity.length - 1;
+              return `
+                <div class="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
+                  <span class="text-xs font-bold ${isToday ? 'accent-text' : c.muted}">${item.count}</span>
+                  <div class="w-full max-w-[44px] rounded-t-lg transition-all duration-300 ${isToday ? 'accent-bg' : 'bg-slate-300/70'}" style="height:${hPct}%"></div>
+                  <span class="text-xs ${isToday ? 'font-bold accent-text' : c.muted}">${item.day}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSettings(c) {
+      return `
+        <div class="max-w-2xl space-y-5">
+          <div class="rounded-2xl border ${c.surface} p-5 shadow-sm space-y-4">
+            <h3 class="text-sm font-extrabold">تخصيص التطبيق</h3>
+            <div>
+              <label for="settingsAppName" class="block text-xs font-bold mb-1.5">اسم التطبيق</label>
+              <input id="settingsAppName" type="text" maxlength="24" value="${escapeHtml(state.appName)}"
+                class="w-full px-3.5 py-2.5 text-sm rounded-xl border ${c.input} focus:outline-none" />
+            </div>
+
+            <div>
+              <div class="text-xs font-bold mb-2">اللون الأساسي</div>
+              <div class="flex flex-wrap gap-2.5">
+                ${PALETTES.map(p => `
+                  <button type="button" data-set-color="${p.id}" title="${p.name}"
+                    class="w-9 h-9 rounded-full flex items-center justify-center transition ${state.colorId === p.id ? 'ring-2 ring-offset-2 ring-slate-800' : ''}"
+                    style="background-color:${p.hex}">
+                    ${state.colorId === p.id ? '<i data-lucide="check" class="w-4 h-4 text-white"></i>' : ''}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div>
+              <div class="text-xs font-bold mb-2">الهدف اليومي للبطاقات</div>
+              <div class="grid grid-cols-3 gap-2">
+                ${[10, 15, 25].map(g => `
+                  <button type="button" data-set-goal="${g}" class="py-2 text-xs font-bold rounded-xl transition ${state.dailyGoal === g ? 'accent-bg text-white' : c.chipIdle}">${g} بطاقة</button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-slate-200/60">
+              <div>
+                <div class="text-sm font-bold">الوضع الداكن</div>
+                <div class="text-xs ${c.muted}">مريح للعين أثناء القراءة والمراجعة الليلية</div>
+              </div>
+              <button type="button" id="settingsThemeToggle" class="w-12 h-6 rounded-full p-0.5 transition ${state.theme === 'dark' ? 'accent-bg' : 'bg-slate-300'}">
+                <span class="block w-5 h-5 rounded-full bg-white shadow transition-transform ${state.theme === 'dark' ? '-translate-x-6' : 'translate-x-0'}"></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="rounded-2xl border ${c.surface} p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-sm font-bold">إعادة البيانات الافتراضية</div>
+              <div class="text-xs ${c.muted}">استعادة السور والكتب والبطاقات الأصلية</div>
+            </div>
+            <button type="button" id="resetAllDataBtn" class="px-4 py-2 text-xs font-bold text-rose-600 bg-rose-500/10 hover:bg-rose-500/20 rounded-xl transition">
+              إعادة ضبط البيانات
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    /* ---------------- LISTENERS ---------------- */
+
+    function attachListeners() {
+      // Home shortcuts
+      const homeRev = document.getElementById('homeStartReviewBtn');
+      if (homeRev) homeRev.addEventListener('click', () => {
+        state.activeDeckFilter = 'all';
+        state.reviewMode = 'flashcards';
+        if (!state.cards.some(x => x.due)) state.cards.forEach(x => { x.due = true; });
+        state.activeTab = 'review';
+        render();
+      });
+
+      const homeQuiz = document.getElementById('homeStartQuizBtn');
+      if (homeQuiz) homeQuiz.addEventListener('click', () => {
+        state.activeDeckFilter = 'all';
+        state.reviewMode = 'quiz';
+        startQuizSession();
+        state.activeTab = 'review';
+        render();
+      });
+
+      const homeLib = document.getElementById('homeOpenLibraryBtn');
+      if (homeLib) homeLib.addEventListener('click', () => {
+        state.activeTab = 'library';
+        render();
+      });
+
+      document.querySelectorAll('[data-jump-lib]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.librarySection = btn.dataset.jumpLib;
+          state.activeTab = 'library';
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-open-deck]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeDeckFilter = btn.dataset.openDeck;
+          state.reviewMode = 'flashcards';
+          state.flipped = false;
+          state.activeTab = 'review';
+          render();
+        });
+      });
+
+      const quickAddForm = document.getElementById('quickAddCardForm');
+      if (quickAddForm) {
+        quickAddForm.addEventListener('submit', e => {
+          e.preventDefault();
+          const deckId = document.getElementById('cardDeckSelect').value;
+          const front = document.getElementById('cardFrontInput').value.trim();
+          const back = document.getElementById('cardBackInput').value.trim();
+          if (!front || !back) {
+            showToast('يرجى كتابة السؤال والإجابة معاً');
+            return;
+          }
+          state.cards.unshift({ id: Date.now(), deckId, front, back, due: true });
+          saveState();
+          render();
+          showToast('تمت إضافة البطاقة إلى المراجعة ✓');
+        });
+      }
+
+      // Library section tabs
+      document.querySelectorAll('[data-lib-sec]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.librarySection = btn.dataset.libSec;
+          render();
+        });
+      });
+
+      // Quran listeners
+      document.querySelectorAll('[data-select-surah]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedSurahId = btn.dataset.selectSurah;
+          state.revealedAyahs = {};
+          render();
+        });
+      });
+
+      const hideBtn = document.getElementById('toggleQuranHideBtn');
+      if (hideBtn) {
+        hideBtn.addEventListener('click', () => {
+          state.quranHideMode = !state.quranHideMode;
+          state.revealedAyahs = {};
+          render();
+        });
+      }
+
+      document.querySelectorAll('[data-reveal-ayah]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (!state.quranHideMode) return;
+          const key = btn.dataset.revealAyah;
+          state.revealedAyahs[key] = !state.revealedAyahs[key];
+          render();
+        });
+      });
+
+      const convertSurahBtn = document.getElementById('convertSurahToCardsBtn');
+      if (convertSurahBtn) {
+        convertSurahBtn.addEventListener('click', () => {
+          const surah = state.surahs.find(s => s.id === state.selectedSurahId) || state.surahs[0];
+          if (!surah || surah.ayahs.length < 2) {
+            showToast('أضف آيتين على الأقل لتوليد بطاقات التسميع');
+            return;
+          }
+          let added = 0;
+          for (let i = 0; i < surah.ayahs.length - 1; i++) {
+            const front = `أكمل من ${surah.name}: ﴿${surah.ayahs[i]} ۝ ...﴾`;
+            const back = surah.ayahs[i + 1];
+            if (!state.cards.some(x => x.front === front)) {
+              state.cards.unshift({ id: Date.now() + i, deckId: 'quran', front, back, due: true });
+              added++;
+            }
+          }
+          saveState();
+          state.activeDeckFilter = 'quran';
+          state.reviewMode = 'quiz';
+          startQuizSession();
+          state.activeTab = 'review';
+          render();
+          showToast(added > 0 ? `تم توليد ${added} بطاقات اختبار من ${surah.name}` : 'البطاقات مضافة مسبقاً — ابدأ الاختبار!');
+        });
+      }
+
+      const addSurahForm = document.getElementById('addSurahForm');
+      if (addSurahForm) {
+        addSurahForm.addEventListener('submit', e => {
+          e.preventDefault();
+          const name = document.getElementById('newSurahName').value.trim();
+          const type = document.getElementById('newSurahType').value.trim() || 'ورد حفظ';
+          const ayahs = document.getElementById('newSurahAyahs').value.split('\n').map(l => l.trim()).filter(Boolean);
+          if (!name || !ayahs.length) {
+            showToast('اكتب اسم السورة وآية واحدة على الأقل');
+            return;
+          }
+          const id = 'surah_' + Date.now();
+          state.surahs.push({ id, name, type, ayahs });
+          state.selectedSurahId = id;
+          saveState();
+          render();
+          showToast(`تمت إضافة "${name}" إلى مكتبة القرآن ✓`);
+        });
+      }
+
+      // Books listeners
+      document.querySelectorAll('[data-select-book]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedBookId = btn.dataset.selectBook;
+          render();
+        });
+      });
+
+      const addBookForm = document.getElementById('addBookForm');
+      if (addBookForm) {
+        addBookForm.addEventListener('submit', e => {
+          e.preventDefault();
+          const title = document.getElementById('newBookTitle').value.trim();
+          const category = document.getElementById('newBookCat').value.trim() || 'عام';
+          const content = document.getElementById('newBookContent').value.trim();
+          if (!title || !content) {
+            showToast('أدخل عنوان الكتاب ومحتواه');
+            return;
+          }
+          const id = 'book_' + Date.now();
+          state.books.unshift({ id, title, category, content });
+          state.selectedBookId = id;
+          saveState();
+          render();
+          showToast(`تمت إضافة "${title}" إلى المكتبة ✓`);
+        });
+      }
+
+      const convertBookBtn = document.getElementById('convertBookToCardsBtn');
+      if (convertBookBtn) {
+        convertBookBtn.addEventListener('click', () => {
+          const book = state.books.find(b => b.id === state.selectedBookId) || state.books[0];
+          if (!book) return;
+          const lines = book.content.split('\n').map(l => l.trim()).filter(Boolean);
+          let added = 0;
+          lines.forEach((line, idx) => {
+            const front = `ما المعلومة رقم (${idx + 1}) في «${book.title}»؟`;
+            if (!state.cards.some(x => x.back === line)) {
+              state.cards.unshift({ id: Date.now() + idx, deckId: 'books', front, back: line, due: true });
+              added++;
+            }
+          });
+          saveState();
+          state.activeDeckFilter = 'books';
+          state.reviewMode = 'flashcards';
+          state.activeTab = 'review';
+          render();
+          showToast(added > 0 ? `تم استخراج ${added} بطاقات مراجعة من الكتاب` : 'البطاقات موجودة بالفعل في المراجعة');
+        });
+      }
+
+      // Files listeners
+      const fileInput = document.getElementById('fileUploadInput');
+      if (fileInput) {
+        fileInput.addEventListener('change', e => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const sizeKB = (file.size / 1024).toFixed(1) + ' KB';
+          const isPdf = file.name.toLowerCase().endsWith('.pdf') || file.type === 'application/pdf';
+          if (isPdf) {
+            const blobUrl = URL.createObjectURL(file);
+            const id = 'file_' + Date.now();
+            state.files.unshift({ id, name: file.name, size: sizeKB, type: 'pdf', content: '', blobUrl });
+            state.selectedFileId = id;
+            saveState();
+            render();
+            showToast(`تم رفع ملف PDF: ${file.name}`);
+          } else {
+            const reader = new FileReader();
+            reader.onload = ev => {
+              const id = 'file_' + Date.now();
+              state.files.unshift({ id, name: file.name, size: sizeKB, type: 'text', content: String(ev.target.result || '') });
+              state.selectedFileId = id;
+              saveState();
+              render();
+              showToast(`تم استيراد الملف: ${file.name}`);
+            };
+            reader.readAsText(file);
+          }
+        });
+      }
+
+      document.querySelectorAll('[data-select-file]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedFileId = btn.dataset.selectFile;
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-del-file]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.delFile;
+          state.files = state.files.filter(f => f.id !== id);
+          if (state.selectedFileId === id) state.selectedFileId = state.files[0] ? state.files[0].id : null;
+          saveState();
+          render();
+          showToast('تم حذف الملف');
+        });
+      });
+
+      const convertFileBtn = document.getElementById('convertFileToCardsBtn');
+      if (convertFileBtn) {
+        convertFileBtn.addEventListener('click', () => {
+          const file = state.files.find(f => f.id === state.selectedFileId) || state.files[0];
+          if (!file || !file.content) return;
+          const lines = file.content.split('\n').map(l => l.trim()).filter(l => l.length > 4);
+          let added = 0;
+          lines.slice(0, 10).forEach((line, idx) => {
+            const front = `تذكّر النقطة (${idx + 1}) من ملف «${file.name}»`;
+            if (!state.cards.some(x => x.back === line)) {
+              state.cards.unshift({ id: Date.now() + idx, deckId: 'files', front, back: line, due: true });
+              added++;
+            }
+          });
+          saveState();
+          state.activeDeckFilter = 'files';
+          state.reviewMode = 'flashcards';
+          state.activeTab = 'review';
+          render();
+          showToast(added > 0 ? `تم تحويل ${added} سطور إلى بطاقات مراجعة` : 'البطاقات مضافة مسبقاً');
+        });
+      }
+
+      // Review & Quiz listeners
+      document.querySelectorAll('[data-review-mode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.reviewMode = btn.dataset.reviewMode;
+          state.flipped = false;
+          if (state.reviewMode === 'quiz') startQuizSession();
+          render();
+        });
+      });
+
+      document.querySelectorAll('.filter-deck-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeDeckFilter = btn.dataset.filterDeck;
+          state.flipped = false;
+          if (state.reviewMode === 'quiz') startQuizSession();
+          render();
+        });
+      });
+
+      const flashcardBox = document.getElementById('flashcardBox');
+      if (flashcardBox) flashcardBox.addEventListener('click', () => { state.flipped = !state.flipped; render(); });
+
+      const revealBtn = document.getElementById('revealAnswerBtn');
+      if (revealBtn) revealBtn.addEventListener('click', () => { state.flipped = true; render(); });
+
+      document.querySelectorAll('[data-rate]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rating = btn.dataset.rate;
+          const dueCards = getDueCards();
+          const current = dueCards[0];
+          if (!current) return;
+          if (rating === 'hard') {
+            state.cards = state.cards.filter(x => x.id !== current.id);
+            state.cards.push(current);
+            showToast('ستظهر البطاقة مرة أخرى قريباً');
+          } else {
+            current.due = false;
+            state.reviewedToday += 1;
+            state.weeklyActivity[state.weeklyActivity.length - 1].count += 1;
+            showToast(rating === 'easy' ? 'ممتاز! تم تثبيت الحفظ ✓' : 'أحسنت! تمت الجدولة');
+          }
+          state.flipped = false;
+          saveState();
+          render();
+        });
+      });
+
+      const resetDueBtn = document.getElementById('resetDueBtn');
+      if (resetDueBtn) resetDueBtn.addEventListener('click', () => {
+        state.cards.forEach(x => { if (state.activeDeckFilter === 'all' || x.deckId === state.activeDeckFilter) x.due = true; });
+        state.flipped = false;
+        saveState();
+        render();
+      });
+
+      const switchToQuiz = document.getElementById('switchToQuizFromDone');
+      if (switchToQuiz) switchToQuiz.addEventListener('click', () => {
+        state.reviewMode = 'quiz';
+        startQuizSession();
+        render();
+      });
+
+      document.querySelectorAll('[data-quiz-type]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.quizType = btn.dataset.quizType;
+          startQuizSession();
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-mcq-idx]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (state.quizAnswered) return;
+          const idx = Number(btn.dataset.mcqIdx);
+          const cards = getFilteredAllCards();
+          const current = cards[state.quizIndex];
+          if (!current) return;
+          const isCorrect = state.quizOptions[idx] === current.back;
+          state.quizSelected = idx;
+          state.quizAnswered = true;
+          state.quizLastCorrect = isCorrect;
+          if (isCorrect) {
+            state.quizScore += 1;
+            state.reviewedToday += 1;
+            state.weeklyActivity[state.weeklyActivity.length - 1].count += 1;
+            showToast('إجابة صحيحة! أحسنت ✓');
+          } else {
+            state.quizMistakes.push(current);
+            showToast('أُضيفت لقائمة الأخطاء للمراجعة');
+          }
+          saveState();
+          render();
+        });
+      });
+
+      const quizTypingForm = document.getElementById('quizTypingForm');
+      if (quizTypingForm) {
+        quizTypingForm.addEventListener('submit', e => {
+          e.preventDefault();
+          if (state.quizAnswered) return;
+          const val = (document.getElementById('quizTypingInput').value || '').trim();
+          if (!val) { showToast('اكتب إجابتك أولاً'); return; }
+          const cards = getFilteredAllCards();
+          const current = cards[state.quizIndex];
+          if (!current) return;
+          state.quizInput = val;
+          const nu = normalizeArabic(val);
+          const na = normalizeArabic(current.back);
+          const words = nu.split(' ').filter(w => w.length >= 2);
+          const hits = words.filter(w => na.includes(w)).length;
+          const isCorrect = na.includes(nu) || (words.length > 0 && hits / words.length >= 0.6);
+          state.quizAnswered = true;
+          state.quizLastCorrect = isCorrect;
+          if (isCorrect) {
+            state.quizScore += 1;
+            state.reviewedToday += 1;
+            state.weeklyActivity[state.weeklyActivity.length - 1].count += 1;
+            showToast('تسميع صحيح! ممتاز ✓');
+          } else {
+            state.quizMistakes.push(current);
+            showToast('تحتاج لمراجعة هذه البطاقة');
+          }
+          saveState();
+          render();
+        });
+      }
+
+      const nextQuizBtn = document.getElementById('nextQuizBtn');
+      if (nextQuizBtn) nextQuizBtn.addEventListener('click', () => {
+        const cards = getFilteredAllCards();
+        state.quizIndex += 1;
+        state.quizAnswered = false;
+        state.quizSelected = null;
+        state.quizInput = '';
+        state.quizLastCorrect = null;
+        state.quizOptions = state.quizIndex < cards.length ? buildQuizOptions(cards[state.quizIndex]) : [];
+        render();
+      });
+
+      const restartQuizBtn = document.getElementById('restartQuizBtn');
+      if (restartQuizBtn) restartQuizBtn.addEventListener('click', () => { startQuizSession(); render(); });
+
+      const reviewMistakesBtn = document.getElementById('reviewMistakesBtn');
+      if (reviewMistakesBtn) reviewMistakesBtn.addEventListener('click', () => {
+        const ids = new Set(state.quizMistakes.map(m => m.id));
+        state.cards.forEach(x => { if (ids.has(x.id)) x.due = true; });
+        state.reviewMode = 'flashcards';
+        state.flipped = false;
+        saveState();
+        render();
+        showToast('تمت إضافة البطاقات الخاطئة للمراجعة');
+      });
+
+      // Settings listeners
+      const nameInp = document.getElementById('settingsAppName');
+      if (nameInp) nameInp.addEventListener('input', e => {
+        state.appName = e.target.value;
+        document.getElementById('sidebarAppName').textContent = state.appName.trim() || 'مراجعتي';
+        saveState();
+      });
+
+      document.querySelectorAll('[data-set-color]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.colorId = btn.dataset.setColor;
+          saveState();
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-set-goal]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.dailyGoal = Number(btn.dataset.setGoal);
+          saveState();
+          render();
+          showToast(`تم تحديث الهدف اليومي إلى ${state.dailyGoal} بطاقة`);
+        });
+      });
+
+      const settingsTheme = document.getElementById('settingsThemeToggle');
+      if (settingsTheme) settingsTheme.addEventListener('click', () => {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        saveState();
+        render();
+      });
+
+      const resetAll = document.getElementById('resetAllDataBtn');
+      if (resetAll) resetAll.addEventListener('click', () => {
+        state = defaultState();
+        saveState();
+        render();
+        showToast('تمت استعادة البيانات الافتراضية');
+      });
+    }
+
+    function render() {
+      applyThemeVariables();
+      const c = cls();
+
+      document.getElementById('appBody').className = `min-h-screen transition-colors duration-200 ${c.body}`;
+      document.getElementById('desktopSidebar').className = `hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 md:right-0 border-l z-30 ${c.surface}`;
+      document.getElementById('topBar').className = `sticky top-0 z-20 backdrop-blur border-b px-4 sm:px-6 py-3 flex items-center justify-between gap-3 ${c.surface}`;
+      document.getElementById('mobileBottomNav').className = `md:hidden fixed bottom-0 inset-x-0 z-30 border-t grid grid-cols-5 px-1 py-1.5 ${c.surface}`;
+
+      document.getElementById('sidebarAppName').textContent = state.appName.trim() || 'مراجعتي';
+      document.getElementById('sidebarStreak').textContent = `${state.streakDays} أيام متواصلة`;
+      document.getElementById('topStreakNum').textContent = `${state.streakDays} أيام`;
+      document.getElementById('quickThemeIcon').setAttribute('data-lucide', state.theme === 'dark' ? 'sun' : 'moon');
+
+      const dueCount = state.cards.filter(x => x.due).length;
+      const sideBadge = document.getElementById('sidebarDueBadge');
+      const mobBadge = document.getElementById('mobDueBadge');
+      sideBadge.classList.toggle('hidden', dueCount === 0);
+      mobBadge.classList.toggle('hidden', dueCount === 0);
+      sideBadge.textContent = dueCount;
+      mobBadge.textContent = dueCount;
+
+      const titles = {
+        home: ['الرئيسية', 'تابع هدفك اليومي ومجموعات الحفظ في مكان واحد'],
+        library: ['المكتبة — القرآن والكتب والملفات', 'أضف السور والكتب والملفات وحوّلها لبطاقات مراجعة'],
+        review: ['المراجعة واختبار الحفظ', 'بطاقات التكرار المتباعد واختبارات الاختيار والتسميع'],
+        progress: ['التقدم والإحصائيات', 'راقب إنجازك الأسبوعي ومعدل إتقان الحفظ'],
+        settings: ['الإعدادات والمظهر', 'خصّص اسم التطبيق والألوان والهدف اليومي']
+      };
+      const [t, sub] = titles[state.activeTab] || titles.home;
+      document.getElementById('pageTitle').textContent = t;
+      document.getElementById('pageSubtitle').textContent = sub;
+
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        const active = btn.dataset.tab === state.activeTab;
+        btn.className = 'nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-bold transition ' +
+          (active ? 'accent-soft-bg accent-text' : `${c.muted} hover:bg-slate-500/10`);
+        if (btn.dataset.tab !== 'review') {
+          btn.className = 'nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition ' +
+            (active ? 'accent-soft-bg accent-text' : `${c.muted} hover:bg-slate-500/10`);
+        }
+      });
+
+      document.querySelectorAll('.mob-nav-item').forEach(btn => {
+        const active = btn.dataset.tab === state.activeTab;
+        btn.className = 'mob-nav-item relative flex flex-col items-center justify-center py-1 rounded-lg transition ' +
+          (active ? 'accent-text font-bold' : c.muted);
+      });
+
+      const main = document.getElementById('mainContent');
+      if (state.activeTab === 'home') main.innerHTML = renderHome(c);
+      else if (state.activeTab === 'library') main.innerHTML = renderLibrary(c);
+      else if (state.activeTab === 'review') main.innerHTML = renderReview(c);
+      else if (state.activeTab === 'progress') main.innerHTML = renderProgress(c);
+      else main.innerHTML = renderSettings(c);
+
+      if (window.lucide) lucide.createIcons();
+      attachListeners();
+    }
+
+    // Static navigation listeners
+    document.querySelectorAll('[data-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeTab = btn.dataset.tab;
+        state.flipped = false;
+        render();
+      });
+    });
+
+    document.getElementById('quickThemeBtn').addEventListener('click', () => {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      saveState();
+      render();
+    });
+
+        window.addEventListener('DOMContentLoaded', () => {
+      render();
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+    });
+  </script>
+</body>
+</html>
