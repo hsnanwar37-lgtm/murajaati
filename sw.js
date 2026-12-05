@@ -1,7 +1,7 @@
 const CACHE_NAME = 'murajaati-v3-offline';
 const APP_SHELL = [
   './', './index.html', './manifest.json', './icon-192.png', './icon-512.png',
-  './quran-data.json', './vendor/tailwindcss.js', './vendor/lucide.min.js',
+  './quran-data.json', './curriculum-iraq.json', './vendor/tailwindcss.js', './vendor/lucide.min.js',
   './vendor/pdf.min.js', './vendor/pdf.worker.min.js'
 ];
 
