@@ -284,6 +284,45 @@
         pinEnabled: false,
         pinHash: '',
         pinSalt: '',
+        selectedKidsStoryId: 'kids_1',
+        kidsPageIdx: 0,
+        kidsSpeed: 0.85,
+        kidsAutoNextPage: true,
+        kidsReading: false,
+        kidsActiveLineIdx: -1,
+        kidsStories: [
+          {
+            id: 'kids_1',
+            title: 'الأرنب والسلحفاة',
+            emoji: '🐢',
+            pages: [
+              'في غابةٍ جميلةٍ ومشمسةٍ، عاش أرنبٌ سريعٌ جداً وسلحفاةٌ لطيفةٌ وهادئة.\nكان الأرنبُ يتفاخرُ كلَّ يومٍ بسرعته الكبيرة أمام أصدقائه.',
+              'قالت السلحفاةُ بابتسامةٍ: ما رأيكَ أن نتسابقَ إلى الشجرةِ الكبيرةِ عند النهر؟\nضحكَ الأرنبُ ووافقَ فوراً وهو واثقٌ من الفوز.',
+              'انطلقَ الأرنبُ كالبرقِ ثم شعرَ بالتعبِ، فجلسَ تحت شجرةٍ ونامَ قليلاً.\nأما السلحفاةُ فاستمرت تمشي بخطواتٍ ثابتةٍ ولم تتوقف أبداً.',
+              'استيقظَ الأرنبُ وركضَ مسرعاً، لكن السلحفاةَ كانت قد وصلت إلى خطِّ النهاية!\nتعلّم الأرنبُ أنَّ المثابرةَ والعملَ المستمرَّ أهمُّ من الغرور.'
+            ]
+          },
+          {
+            id: 'kids_2',
+            title: 'الكتاب العجيب',
+            emoji: '📚',
+            pages: [
+              'وجدَ سامي وصديقتهُ ليلى كتاباً ملوّناً في مكتبةِ المدرسة.\nعندما فتحا الصفحةَ الأولى، وجدا صوراً رائعةً عن النجومِ والكواكب.',
+              'قرأ سامي بصوتٍ واضحٍ عن القمرِ وكيف يدورُ حول الأرضِ في الفضاءِ الواسع.\nفرحت ليلى وقالت: القراءةُ تجعلنا نسافرُ إلى كلِّ مكانٍ ونحن في مقاعدنا!',
+              'منذ ذلك اليوم، قرر الصديقان قراءةَ صفحةٍ جديدةٍ كلَّ مساءٍ معاً.\nوأصبحا أذكى وأكثرَ حباً للتعلمِ والاستكشاف.'
+            ]
+          },
+          {
+            id: 'kids_3',
+            title: 'آداب الصغير المؤدب',
+            emoji: '🌟',
+            pages: [
+              'أبدأُ يومي بابتسامةٍ جميلةٍ وأقولُ: بسمِ اللهِ الرحمنِ الرحيم.\nأحترمُ والديَّ وأستمعُ إلى كلامهما بلطفٍ ومحبة.',
+              'أحافظُ على نظافةِ غرفتي وأرتّبُ كتبي وألعابي بعد الانتهاء.\nوعندما أطلبُ شيئاً أقولُ: من فضلك، وعندما أستلمهُ أقولُ: شكراً لك.',
+              'أساعدُ أصدقائي في المدرسةِ ولا أؤذي أحداً بكلامي.\nالصغيرُ المؤدبُ يحبهُ اللهُ ويحبهُ كلُّ الناس.'
+            ]
+          }
+        ],
         quizScore: 0,
         quizMistakes: [],
         quizOptions: [],
@@ -480,7 +519,7 @@
     }
 
     async function fetchAndSelectSurah(num) {
-      stopVoiceListening(true);
+      stopVoiceListening(true); stopKidsReading(true);
       const id = 'surah_' + num;
       state.selectedSurahId = id;
       state.revealedAyahs = {};
@@ -797,7 +836,7 @@
 
       if (advanced) {
         if (idx > end) {
-          stopVoiceListening(true);
+          stopVoiceListening(true); stopKidsReading(true);
           showToast(`ما شاء الله! أتممت تسميع المقطع من ${surah.name} ✓`);
         }
         render();
@@ -834,7 +873,7 @@
 
       // Auto-confirm immediately when spoken answer matches strongly
       if (ratio >= 0.65) {
-        stopVoiceListening(true);
+        stopVoiceListening(true); stopKidsReading(true);
         state.quizAnswered = true;
         state.quizLastCorrect = true;
         state.quizScore += 1;
@@ -996,6 +1035,120 @@
       }
     }
 
+    let kidsSpeechStopped = false;
+
+    function getKidsStoryObj() {
+      return (state.kidsStories || []).find(s => s.id === state.selectedKidsStoryId) || (state.kidsStories || [])[0];
+    }
+
+    function splitPageIntoLines(pageText) {
+      return String(pageText || '')
+        .split(/\n+/)
+        .map(s => s.trim())
+        .filter(Boolean);
+    }
+
+    function stopKidsReading(silent = false) {
+      kidsSpeechStopped = true;
+      try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
+      if (state.kidsReading || state.kidsActiveLineIdx !== -1) {
+        state.kidsReading = false;
+        state.kidsActiveLineIdx = -1;
+        if (!silent) render();
+      }
+    }
+
+    function readKidsLineSequence(lines, startIdx) {
+      if (!('speechSynthesis' in window)) {
+        showToast('القراءة الصوتية غير مدعومة في هذا المتصفح');
+        return;
+      }
+      if (kidsSpeechStopped) return;
+      if (startIdx >= lines.length) {
+        const story = getKidsStoryObj();
+        if (story && state.kidsAutoNextPage && state.kidsPageIdx + 1 < story.pages.length) {
+          state.kidsPageIdx += 1;
+          state.kidsActiveLineIdx = 0;
+          render();
+          const nextLines = splitPageIntoLines(story.pages[state.kidsPageIdx]);
+          setTimeout(() => {
+            if (!kidsSpeechStopped) readKidsLineSequence(nextLines, 0);
+          }, 450);
+        } else {
+          state.kidsReading = false;
+          state.kidsActiveLineIdx = -1;
+          render();
+          showToast('انتهت قراءة القصة! أحسنت 👏');
+        }
+        return;
+      }
+
+      state.kidsReading = true;
+      state.kidsActiveLineIdx = startIdx;
+      render();
+
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(lines[startIdx]);
+        utter.lang = 'ar-SA';
+        utter.rate = state.kidsSpeed || 0.85;
+        utter.pitch = 1.05;
+        utter.onend = () => {
+          if (!kidsSpeechStopped) {
+            readKidsLineSequence(lines, startIdx + 1);
+          }
+        };
+        utter.onerror = () => {
+          if (!kidsSpeechStopped) {
+            state.kidsReading = false;
+            state.kidsActiveLineIdx = -1;
+            render();
+          }
+        };
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        state.kidsReading = false;
+        state.kidsActiveLineIdx = -1;
+        render();
+      }
+    }
+
+    function startKidsPageReading(fromLineIdx = 0) {
+      const story = getKidsStoryObj();
+      if (!story) return;
+      const lines = splitPageIntoLines(story.pages[state.kidsPageIdx] || '');
+      if (!lines.length) return;
+      kidsSpeechStopped = false;
+      readKidsLineSequence(lines, fromLineIdx);
+    }
+
+    function readSingleKidsLine(lineIdx) {
+      const story = getKidsStoryObj();
+      if (!story) return;
+      const lines = splitPageIntoLines(story.pages[state.kidsPageIdx] || '');
+      if (!lines[lineIdx]) return;
+      if (!('speechSynthesis' in window)) {
+        showToast('القراءة الصوتية غير مدعومة في هذا المتصفح');
+        return;
+      }
+      kidsSpeechStopped = true;
+      state.kidsReading = false;
+      state.kidsActiveLineIdx = lineIdx;
+      render();
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(lines[lineIdx]);
+        utter.lang = 'ar-SA';
+        utter.rate = state.kidsSpeed || 0.85;
+        utter.pitch = 1.05;
+        utter.onend = () => {
+          state.kidsActiveLineIdx = -1;
+          render();
+        };
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
     function getDueCards() {
       return state.cards.filter(c => c.due && (state.activeDeckFilter === 'all' || c.deckId === state.activeDeckFilter));
     }
@@ -1078,7 +1231,7 @@
         </section>
 
         <!-- Quick Library Overview Cards -->
-        <section class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <button type="button" data-jump-lib="quran" class="text-right rounded-2xl border ${c.surface} p-4 hover:border-emerald-500 transition flex items-center gap-3.5 shadow-sm">
             <div class="w-11 h-11 rounded-xl accent-soft-bg accent-text flex items-center justify-center shrink-0">
               <i data-lucide="book-open" class="w-5 h-5"></i>
@@ -1104,6 +1257,15 @@
             <div>
               <div class="text-sm font-extrabold">الملفات المرفوعة</div>
               <div class="text-xs ${c.muted}">${state.files.length} ملفات وملاحظات</div>
+            </div>
+          </button>
+          <button type="button" data-jump-lib="kids" class="text-right rounded-2xl border ${c.surface} p-4 hover:border-amber-500 transition flex items-center gap-3.5 shadow-sm">
+            <div class="w-11 h-11 rounded-xl bg-amber-500/15 text-amber-600 flex items-center justify-center shrink-0">
+              <i data-lucide="baby" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="text-sm font-extrabold">قارئ الأطفال</div>
+              <div class="text-xs ${c.muted}">عرض الصفحة وقراءتها صوتياً</div>
             </div>
           </button>
         </section>
@@ -1160,18 +1322,22 @@
 
     function renderLibrary(c) {
       const sectionTabs = `
-        <div class="grid grid-cols-3 gap-2 p-1.5 rounded-2xl ${c.subtleBg}">
-          <button type="button" data-lib-sec="quran" class="py-2 text-xs sm:text-sm font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${state.librarySection === 'quran' ? 'accent-bg text-white shadow-sm' : c.muted}">
-            <i data-lucide="book-open" class="w-4 h-4"></i>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1.5 rounded-2xl ${c.subtleBg}">
+          <button type="button" data-lib-sec="quran" class="py-2 px-2 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${state.librarySection === 'quran' ? 'accent-bg text-white shadow-sm' : c.muted}">
+            <i data-lucide="book-open" class="w-4 h-4 shrink-0"></i>
             <span>القرآن الكريم</span>
           </button>
-          <button type="button" data-lib-sec="books" class="py-2 text-xs sm:text-sm font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${state.librarySection === 'books' ? 'accent-bg text-white shadow-sm' : c.muted}">
-            <i data-lucide="book-marked" class="w-4 h-4"></i>
+          <button type="button" data-lib-sec="books" class="py-2 px-2 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${state.librarySection === 'books' ? 'accent-bg text-white shadow-sm' : c.muted}">
+            <i data-lucide="book-marked" class="w-4 h-4 shrink-0"></i>
             <span>الكتب</span>
           </button>
-          <button type="button" data-lib-sec="files" class="py-2 text-xs sm:text-sm font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${state.librarySection === 'files' ? 'accent-bg text-white shadow-sm' : c.muted}">
-            <i data-lucide="file-up" class="w-4 h-4"></i>
+          <button type="button" data-lib-sec="files" class="py-2 px-2 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${state.librarySection === 'files' ? 'accent-bg text-white shadow-sm' : c.muted}">
+            <i data-lucide="file-up" class="w-4 h-4 shrink-0"></i>
             <span>الملفات</span>
+          </button>
+          <button type="button" data-lib-sec="kids" class="py-2 px-2 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 ${state.librarySection === 'kids' ? 'bg-amber-500 text-white shadow-sm' : c.muted}">
+            <i data-lucide="volume-2" class="w-4 h-4 shrink-0"></i>
+            <span>قارئ الأطفال</span>
           </button>
         </div>
       `;
@@ -1396,6 +1562,104 @@
         `;
       }
 
+      if (state.librarySection === 'kids') {
+        const story = getKidsStoryObj();
+        const totalPages = story ? story.pages.length : 0;
+        const pageIdx = Math.max(0, Math.min(totalPages - 1, state.kidsPageIdx || 0));
+        const currentPageText = story ? (story.pages[pageIdx] || '') : '';
+        const lines = splitPageIntoLines(currentPageText);
+
+        return `
+          ${sectionTabs}
+
+          <!-- Kids Story Selector -->
+          <div class="flex flex-wrap gap-2">
+            ${(state.kidsStories || []).map(st => `
+              <button type="button" data-select-kids="${st.id}" class="px-3.5 py-2 text-xs sm:text-sm font-bold rounded-xl transition flex items-center gap-1.5 ${story && story.id === st.id ? 'bg-amber-500 text-white shadow-sm' : c.chipIdle}">
+                <span>${st.emoji || '📖'}</span>
+                <span>${escapeHtml(st.title)}</span>
+              </button>
+            `).join('')}
+          </div>
+
+          ${story ? `
+            <!-- Kids Book Page Display -->
+            <div class="rounded-3xl border-2 border-amber-400/60 ${c.surface} p-5 sm:p-6 shadow-md space-y-5">
+              <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/60 pb-3">
+                <div class="flex items-center gap-2.5">
+                  <span class="text-2xl">${story.emoji || '📖'}</span>
+                  <div>
+                    <h3 class="text-base sm:text-lg font-extrabold">${escapeHtml(story.title)}</h3>
+                    <span class="text-xs font-bold text-amber-600">صفحة ${pageIdx + 1} من ${totalPages}</span>
+                  </div>
+                </div>
+
+                <!-- Reading Speed & Auto-Turn Controls -->
+                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                  <span class="${c.muted} font-semibold">السرعة:</span>
+                  <button type="button" data-kids-speed="0.7" class="px-2.5 py-1 rounded-lg font-bold transition ${state.kidsSpeed === 0.7 ? 'bg-amber-500 text-white' : c.chipIdle}">بطيء</button>
+                  <button type="button" data-kids-speed="0.85" class="px-2.5 py-1 rounded-lg font-bold transition ${state.kidsSpeed === 0.85 ? 'bg-amber-500 text-white' : c.chipIdle}">متوسط</button>
+                  <button type="button" data-kids-speed="1.05" class="px-2.5 py-1 rounded-lg font-bold transition ${state.kidsSpeed === 1.05 ? 'bg-amber-500 text-white' : c.chipIdle}">عادي</button>
+                </div>
+              </div>
+
+              <!-- Big Play / Stop Button -->
+              <div class="flex flex-wrap items-center justify-center gap-2.5">
+                <button type="button" id="kidsPlayToggleBtn" class="px-6 py-3 rounded-2xl text-sm font-extrabold text-white shadow-sm transition flex items-center gap-2 ${state.kidsReading ? 'bg-rose-600 hover:bg-rose-700' : 'bg-amber-500 hover:bg-amber-600'}">
+                  <i data-lucide="${state.kidsReading ? 'square' : 'volume-2'}" class="w-5 h-5"></i>
+                  <span>${state.kidsReading ? 'إيقاف القراءة' : 'اقرأ الصفحة بصوت عالٍ'}</span>
+                </button>
+                <button type="button" id="kidsAutoPageBtn" class="px-3.5 py-3 rounded-2xl text-xs font-bold border transition flex items-center gap-1.5 ${state.kidsAutoNextPage ? 'accent-border accent-soft-bg accent-text' : c.chipIdle}">
+                  <i data-lucide="fast-forward" class="w-4 h-4"></i>
+                  <span>${state.kidsAutoNextPage ? 'تقليب تلقائي: مفعّل' : 'تقليب تلقائي: متوقف'}</span>
+                </button>
+              </div>
+
+              <!-- Displayed Page Sentences (Tap any line to read it aloud!) -->
+              <div class="space-y-3 py-2">
+                ${lines.map((line, lIdx) => {
+                  const isActive = state.kidsActiveLineIdx === lIdx;
+                  return `
+                    <button type="button" data-kids-line="${lIdx}" class="w-full text-right p-4 rounded-2xl transition leading-loose text-lg sm:text-2xl font-bold border-2 ${isActive ? 'bg-amber-400/25 border-amber-500 scale-[1.01] shadow-sm' : 'border-transparent ' + c.subtleBg + ' hover:border-amber-400/60'}">
+                      ${escapeHtml(line)}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+              <p class="text-center text-xs ${c.muted}">اضغط على أي جملة ليقرأها التطبيق بمفردها بصوت واضح للطفل.</p>
+
+              <!-- Page Navigation -->
+              <div class="flex items-center justify-between gap-3 pt-3 border-t border-slate-200/60">
+                <button type="button" id="kidsPrevPageBtn" ${pageIdx <= 0 ? 'disabled' : ''} class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition flex items-center gap-1.5 ${pageIdx <= 0 ? 'opacity-40 cursor-not-allowed' : c.chipIdle + ' hover:border-amber-500'}">
+                  <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                  <span>الصفحة السابقة</span>
+                </button>
+                <span class="text-xs font-extrabold ${c.muted}">${pageIdx + 1} / ${totalPages}</span>
+                <button type="button" id="kidsNextPageBtn" ${pageIdx >= totalPages - 1 ? 'disabled' : ''} class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white transition flex items-center gap-1.5 ${pageIdx >= totalPages - 1 ? 'bg-slate-400 opacity-50 cursor-not-allowed' : 'bg-amber-500 hover:bg-amber-600'}">
+                  <span>الصفحة التالية</span>
+                  <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Add New Kids Story / Lesson -->
+          <form id="addKidsStoryForm" class="rounded-2xl border ${c.surface} p-5 shadow-sm space-y-3">
+            <h3 class="text-sm font-extrabold flex items-center gap-2">
+              <i data-lucide="plus-circle" class="w-4 h-4 text-amber-500"></i>
+              <span>إضافة قصة أو درس جديد لقارئ الأطفال</span>
+            </h3>
+            <input id="newKidsTitle" type="text" placeholder="عنوان القصة أو الدرس (مثلاً: درس القراءة للصف الأول)"
+              class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none" />
+            <textarea id="newKidsPages" rows="4" placeholder="اكتب النص هنا... اترك سطراً فارغاً بين كل صفحة والصفحة التي تليها."
+              class="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border ${c.input} focus:outline-none"></textarea>
+            <button type="submit" class="px-5 py-2.5 text-xs sm:text-sm font-bold text-white bg-amber-500 hover:bg-amber-600 rounded-xl transition">
+              حفظ القصة وفتحها في قارئ الأطفال
+            </button>
+          </form>
+        `;
+      }
+
       // Files section
       const activeFile = state.files.find(f => f.id === state.selectedFileId) || state.files[0];
       const activePdfUrl = activeFile && activeFile.type === 'pdf' ? (pdfBlobUrlCache[activeFile.id] || activeFile.blobUrl || null) : null;
@@ -1467,6 +1731,10 @@
                       </div>
                     ` : ''}
                     ${activeFile.content && activeFile.content.trim().length > 10 ? `
+                      <button type="button" id="openFileInKidsBtn" class="px-3 py-1.5 text-xs font-bold text-white bg-amber-500 hover:bg-amber-600 rounded-xl transition flex items-center gap-1.5">
+                        <i data-lucide="volume-2" class="w-4 h-4"></i>
+                        <span>قراءة للأطفال</span>
+                      </button>
                       <button type="button" id="convertFileToCardsBtn" class="px-3 py-1.5 text-xs font-bold text-white accent-bg rounded-xl transition flex items-center gap-1.5">
                         <i data-lucide="sparkles" class="w-4 h-4"></i>
                         <span>تحويل لبطاقات وتسميع</span>
@@ -2313,6 +2581,113 @@
         });
       }
 
+      // Kids Reader listeners
+      document.querySelectorAll('[data-select-kids]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          stopKidsReading(true);
+          state.selectedKidsStoryId = btn.dataset.selectKids;
+          state.kidsPageIdx = 0;
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-kids-speed]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.kidsSpeed = Number(btn.dataset.kidsSpeed);
+          saveState();
+          render();
+          showToast('تم تغيير سرعة القراءة');
+        });
+      });
+
+      const kidsPlayBtn = document.getElementById('kidsPlayToggleBtn');
+      if (kidsPlayBtn) {
+        kidsPlayBtn.addEventListener('click', () => {
+          if (state.kidsReading) stopKidsReading();
+          else startKidsPageReading(0);
+        });
+      }
+
+      const kidsAutoBtn = document.getElementById('kidsAutoPageBtn');
+      if (kidsAutoBtn) {
+        kidsAutoBtn.addEventListener('click', () => {
+          state.kidsAutoNextPage = !state.kidsAutoNextPage;
+          render();
+        });
+      }
+
+      document.querySelectorAll('[data-kids-line]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          readSingleKidsLine(Number(btn.dataset.kidsLine));
+        });
+      });
+
+      const kidsPrev = document.getElementById('kidsPrevPageBtn');
+      if (kidsPrev) {
+        kidsPrev.addEventListener('click', () => {
+          stopKidsReading(true);
+          if (state.kidsPageIdx > 0) {
+            state.kidsPageIdx -= 1;
+            render();
+          }
+        });
+      }
+
+      const kidsNext = document.getElementById('kidsNextPageBtn');
+      if (kidsNext) {
+        kidsNext.addEventListener('click', () => {
+          stopKidsReading(true);
+          const story = getKidsStoryObj();
+          if (story && state.kidsPageIdx < story.pages.length - 1) {
+            state.kidsPageIdx += 1;
+            render();
+          }
+        });
+      }
+
+      const addKidsForm = document.getElementById('addKidsStoryForm');
+      if (addKidsForm) {
+        addKidsForm.addEventListener('submit', e => {
+          e.preventDefault();
+          const title = (document.getElementById('newKidsTitle').value || '').trim();
+          const raw = (document.getElementById('newKidsPages').value || '').trim();
+          if (!title || !raw) {
+            showToast('اكتب عنوان القصة والنص أولاً');
+            return;
+          }
+          const pages = raw.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
+          const id = 'kids_' + Date.now();
+          state.kidsStories.unshift({ id, title, emoji: '📖', pages: pages.length ? pages : [raw] });
+          state.selectedKidsStoryId = id;
+          state.kidsPageIdx = 0;
+          saveState();
+          render();
+          showToast(`تمت إضافة «${title}» إلى قارئ الأطفال ✓`);
+        });
+      }
+
+      const openFileInKidsBtn = document.getElementById('openFileInKidsBtn');
+      if (openFileInKidsBtn) {
+        openFileInKidsBtn.addEventListener('click', () => {
+          const file = state.files.find(f => f.id === state.selectedFileId) || state.files[0];
+          if (!file || !file.content) return;
+          const rawPages = file.content.split(/--- صفحة \d+ ---/).map(p => p.trim()).filter(Boolean);
+          const pages = rawPages.length ? rawPages : file.content.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
+          const cleanTitle = file.name.replace(/\.(pdf|txt|md)$/i, '');
+          const id = 'kids_file_' + file.id;
+          const existing = state.kidsStories.find(s => s.id === id);
+          if (!existing) {
+            state.kidsStories.unshift({ id, title: cleanTitle, emoji: '📘', pages: pages.slice(0, 30) });
+          }
+          state.selectedKidsStoryId = id;
+          state.kidsPageIdx = 0;
+          state.librarySection = 'kids';
+          saveState();
+          render();
+          showToast(`تم فتح «${cleanTitle}» في قارئ الأطفال ✓`);
+        });
+      }
+
       // Review & Quiz listeners
       document.querySelectorAll('[data-review-mode]').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -2674,7 +3049,7 @@
     // Static navigation listeners
     document.querySelectorAll('[data-tab]').forEach(btn => {
       btn.addEventListener('click', () => {
-        stopVoiceListening(true);
+        stopVoiceListening(true); stopKidsReading(true);
         state.activeTab = btn.dataset.tab;
         state.flipped = false;
         render();
