@@ -10,9 +10,9 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <title>مراجعتي — التطبيق التعليمي ومراجعة الحفظ</title>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="vendor/tailwindcss.js"></script>
+  <script src="vendor/lucide.min.js"></script>
+  <script src="vendor/pdf.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet" />
@@ -594,6 +594,19 @@
       return state.surahs[0];
     }
 
+    let offlineQuranCache = null;
+    async function loadOfflineQuranData() {
+      if (offlineQuranCache) return offlineQuranCache;
+      try {
+        const localResp = await fetch('./quran-data.json');
+        if (localResp.ok) {
+          offlineQuranCache = await localResp.json();
+          return offlineQuranCache;
+        }
+      } catch (e) {}
+      return null;
+    }
+
     async function fetchAndSelectSurah(num) {
       stopVoiceListening(true); stopKidsReading(true);
       const id = 'surah_' + num;
@@ -614,10 +627,14 @@
       state.quranLoading = true;
       render();
       try {
-        const resp = await fetch(`https://api.alquran.cloud/v1/surah/${num}/quran-uthmani`);
-        if (!resp.ok) throw new Error('HTTP ' + resp.status);
-        const json = await resp.json();
-        const d = json.data;
+        const local = await loadOfflineQuranData();
+        let d = local && Array.isArray(local.surahs) ? local.surahs.find(s => s.number === num) : null;
+        if (!d) {
+          const resp = await fetch(`https://api.alquran.cloud/v1/surah/${num}/quran-uthmani`);
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const json = await resp.json();
+          d = json.data;
+        }
         const meta = QURAN_CATALOG.find(x => x[0] === num);
         const surahObj = {
           id,
@@ -634,7 +651,7 @@
         state.quranRangeStart = 1;
         state.quranRangeEnd = Math.min(surahObj.ayahs.length, 15);
         saveState();
-        showToast(`تم تحميل وحفظ ${surahObj.name} على جهازك ✓`);
+        showToast(`تم تحميل وحفظ ${surahObj.name} على جهازك للعمل أوفلاين ✓`);
       } catch (err) {
         showToast('تعذر تحميل السورة — تأكد من الاتصال بالإنترنت');
       } finally {
@@ -649,10 +666,14 @@
       render();
       showToast('جاري تحميل المصحف الشريف كاملاً (114 سورة)...');
       try {
-        const resp = await fetch('https://api.alquran.cloud/v1/quran/quran-uthmani');
-        if (!resp.ok) throw new Error('HTTP ' + resp.status);
-        const json = await resp.json();
-        const list = (json.data && json.data.surahs) || [];
+        const local = await loadOfflineQuranData();
+        let list = (local && local.surahs) || [];
+        if (!list.length) {
+          const resp = await fetch('https://api.alquran.cloud/v1/quran/quran-uthmani');
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          const json = await resp.json();
+          list = (json.data && json.data.surahs) || [];
+        }
         const db = await openPdfDB();
         await new Promise((resolve, reject) => {
           const tx = db.transaction(QURAN_STORE_NAME, 'readwrite');
@@ -743,7 +764,7 @@
       if (!window.pdfjsLib) {
         throw new Error('مكتبة قراءة PDF غير متوفرة حالياً (تأكد من الاتصال بالإنترنت)');
       }
-      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      pdfjsLib.GlobalWorkerOptions.workerSrc = './vendor/pdf.worker.min.js';
       const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
       const totalPages = pdf.numPages;
       const maxPages = Math.min(totalPages, 60);
