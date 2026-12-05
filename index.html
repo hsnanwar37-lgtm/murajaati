@@ -12,6 +12,7 @@
   <title>مراجعتي — التطبيق التعليمي ومراجعة الحفظ</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
     :root {
       --accent: #059669;
@@ -190,6 +191,9 @@
         revealedAyahs: {},
         selectedBookId: null,
         selectedFileId: null,
+        fileViewMode: 'text', // 'text' | 'pdf'
+        pdfExtracting: false,
+        pdfProgressText: '',
         reviewMode: 'flashcards', // 'flashcards' | 'quiz'
         quizType: 'typing', // 'mcq' | 'typing'
         quizIndex: 0,
@@ -200,6 +204,8 @@
         isListening: false,
         voiceTarget: null, // 'quiz' | 'quran'
         voiceTranscript: '',
+        quranReciteIdx: 0,
+        quranCorrection: null, // { ayahNum, expected, spoken }
         quizScore: 0,
         quizMistakes: [],
         quizOptions: [],
@@ -316,11 +322,134 @@
       try {
         const copy = { ...state };
         // Do not persist temporary blob URLs for uploaded PDFs
-        copy.files = state.files.map(f => ({ ...f, blobUrl: undefined }));
+        copy.files = state.files.map(f => ({
+          ...f,
+          blobUrl: undefined,
+          content: typeof f.content === 'string' ? f.content.slice(0, 120000) : ''
+        }));
         localStorage.setItem(STORAGE_KEY, JSON.stringify(copy));
       } catch (e) {
         // Ignore storage quota or sandbox restrictions
       }
+    }
+
+    // ---------------- IndexedDB for Permanent Mobile PDF Storage ----------------
+    const PDF_DB_NAME = 'MurajaatiPDFDB';
+    const PDF_STORE_NAME = 'pdfs';
+    const pdfBlobUrlCache = {};
+
+    function openPdfDB() {
+      return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) return reject(new Error('IndexedDB unsupported'));
+        const req = indexedDB.open(PDF_DB_NAME, 1);
+        req.onupgradeneeded = e => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(PDF_STORE_NAME)) {
+            db.createObjectStore(PDF_STORE_NAME, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function savePdfBlobToDB(id, blob) {
+      try {
+        const db = await openPdfDB();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(PDF_STORE_NAME, 'readwrite');
+          tx.objectStore(PDF_STORE_NAME).put({ id, blob });
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function loadPdfBlobFromDB(id) {
+      try {
+        const db = await openPdfDB();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(PDF_STORE_NAME, 'readonly');
+          const req = tx.objectStore(PDF_STORE_NAME).get(id);
+          req.onsuccess = () => resolve(req.result ? req.result.blob : null);
+          req.onerror = () => reject(req.error);
+        });
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function deletePdfBlobFromDB(id) {
+      try {
+        const db = await openPdfDB();
+        const tx = db.transaction(PDF_STORE_NAME, 'readwrite');
+        tx.objectStore(PDF_STORE_NAME).delete(id);
+        if (pdfBlobUrlCache[id]) {
+          URL.revokeObjectURL(pdfBlobUrlCache[id]);
+          delete pdfBlobUrlCache[id];
+        }
+      } catch (e) {}
+    }
+
+    async function hydrateSavedPdfUrls() {
+      let changed = false;
+      for (const f of state.files) {
+        if (f.type === 'pdf' && !pdfBlobUrlCache[f.id]) {
+          const blob = await loadPdfBlobFromDB(f.id);
+          if (blob) {
+            pdfBlobUrlCache[f.id] = URL.createObjectURL(blob);
+            changed = true;
+          }
+        }
+      }
+      if (changed && state.activeTab === 'library' && state.librarySection === 'files') {
+        render();
+      }
+    }
+
+    async function extractTextFromPdfBuffer(arrayBuffer, onProgress) {
+      if (!window.pdfjsLib) {
+        throw new Error('مكتبة قراءة PDF غير متوفرة حالياً (تأكد من الاتصال بالإنترنت)');
+      }
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      const totalPages = pdf.numPages;
+      const maxPages = Math.min(totalPages, 60);
+      const extractedPages = [];
+
+      for (let p = 1; p <= maxPages; p++) {
+        if (onProgress) onProgress(p, maxPages, totalPages);
+        const page = await pdf.getPage(p);
+        const textContent = await page.getTextContent();
+        const lines = [];
+        let currentLine = '';
+        let lastY = null;
+
+        for (const item of textContent.items) {
+          const str = (item.str || '').trim();
+          if (!str) continue;
+          const y = item.transform ? Math.round(item.transform[5]) : null;
+          if (lastY !== null && y !== null && Math.abs(y - lastY) > 6) {
+            if (currentLine.trim()) lines.push(currentLine.trim());
+            currentLine = str;
+          } else {
+            currentLine += (currentLine ? ' ' : '') + str;
+          }
+          lastY = y;
+        }
+        if (currentLine.trim()) lines.push(currentLine.trim());
+        if (lines.length) {
+          extractedPages.push(`--- صفحة ${p} ---\n` + lines.join('\n'));
+        }
+      }
+
+      return {
+        text: extractedPages.join('\n\n'),
+        totalPages,
+        extractedCount: maxPages
+      };
     }
 
     let state = loadState();
@@ -378,12 +507,16 @@
     }
 
     let activeRecognition = null;
+    let userRequestedStop = false;
+    let restartTimer = null;
 
     function getSpeechRecognitionCtor() {
       return window.SpeechRecognition || window.webkitSpeechRecognition || null;
     }
 
     function stopVoiceListening(silent = false) {
+      userRequestedStop = true;
+      clearTimeout(restartTimer);
       if (activeRecognition) {
         try { activeRecognition.stop(); } catch (e) {}
         activeRecognition = null;
@@ -395,14 +528,109 @@
       }
     }
 
-    function startVoiceListening(target) {
-      const Ctor = getSpeechRecognitionCtor();
-      if (!Ctor) {
-        showToast('المتصفح الحالي لا يدعم التسميع الصوتي — افتح التطبيق من Chrome على الأندرويد أو الحاسوب');
+    function computeWordMatchRatio(spokenNorm, targetNorm) {
+      if (!spokenNorm || !targetNorm) return 0;
+      if (spokenNorm.includes(targetNorm)) return 1;
+      const targetWords = targetNorm.split(' ').filter(w => w.length >= 2);
+      if (!targetWords.length) return spokenNorm.includes(targetNorm) ? 1 : 0;
+      const hits = targetWords.filter(w => spokenNorm.includes(w)).length;
+      return hits / targetWords.length;
+    }
+
+    function findNextUnrevealedAyah(surah) {
+      for (let i = 0; i < surah.ayahs.length; i++) {
+        if (!state.revealedAyahs[`${surah.id}_${i}`]) return i;
+      }
+      return surah.ayahs.length;
+    }
+
+    function evaluateLiveQuranSpeech(spokenText, isFinalSegment) {
+      const surah = state.surahs.find(s => s.id === state.selectedSurahId) || state.surahs[0];
+      if (!surah) return;
+
+      const normSpoken = normalizeArabic(spokenText);
+      if (!normSpoken) return;
+
+      let idx = findNextUnrevealedAyah(surah);
+      state.quranReciteIdx = idx;
+      if (idx >= surah.ayahs.length) return;
+
+      let advanced = false;
+      // Check current ayah and allow seamless progression across consecutive ayahs
+      while (idx < surah.ayahs.length) {
+        const ayahText = surah.ayahs[idx];
+        const normAyah = normalizeArabic(ayahText);
+        const ratio = computeWordMatchRatio(normSpoken, normAyah);
+        if (ratio >= 0.55) {
+          state.revealedAyahs[`${surah.id}_${idx}`] = true;
+          state.quranCorrection = null;
+          idx++;
+          state.quranReciteIdx = idx;
+          advanced = true;
+        } else {
+          break;
+        }
+      }
+
+      if (advanced) {
+        if (idx >= surah.ayahs.length) {
+          stopVoiceListening(true);
+          showToast(`ما شاء الله! أتممت تسميع ${surah.name} كاملة ✓`);
+        }
+        render();
         return;
       }
-      if (state.isListening) {
-        stopVoiceListening();
+
+      // Live auto-correction when the user finishes a phrase or speaks 3+ words that don't match the current ayah
+      const spokenWords = normSpoken.split(' ').filter(Boolean);
+      if (isFinalSegment && spokenWords.length >= 2) {
+        const expectedAyah = surah.ayahs[idx];
+        const ratio = computeWordMatchRatio(normSpoken, normalizeArabic(expectedAyah));
+        if (ratio < 0.55) {
+          state.quranCorrection = {
+            ayahNum: idx + 1,
+            expected: expectedAyah,
+            spoken: spokenText
+          };
+          render();
+        }
+      }
+    }
+
+    function evaluateLiveQuizSpeech(spokenText, isFinalSegment) {
+      state.quizInput = spokenText;
+      const box = document.getElementById('quizTypingInput');
+      if (box) box.value = spokenText;
+
+      const cards = getFilteredAllCards();
+      const current = cards[state.quizIndex];
+      if (!current || state.quizAnswered) return;
+
+      const normSpoken = normalizeArabic(spokenText);
+      const normAns = normalizeArabic(current.back);
+      const ratio = computeWordMatchRatio(normSpoken, normAns);
+
+      // Auto-confirm immediately when spoken answer matches strongly
+      if (ratio >= 0.65) {
+        stopVoiceListening(true);
+        state.quizAnswered = true;
+        state.quizLastCorrect = true;
+        state.quizScore += 1;
+        state.reviewedToday += 1;
+        state.weeklyActivity[state.weeklyActivity.length - 1].count += 1;
+        saveState();
+        showToast('تسميع صحيح! تم التحقق تلقائياً ✓');
+        render();
+      } else if (isFinalSegment && normSpoken.split(' ').length >= 3) {
+        // Show gentle live hint without cutting off if user wants to retry
+        showToast('حاول إعادة الصياغة أو اضغط «تحقق من الحفظ»');
+      }
+    }
+
+    function launchRecognitionSession(target) {
+      const Ctor = getSpeechRecognitionCtor();
+      if (!Ctor) {
+        showToast('المتصفح الحالي لا يدعم التسميع الصوتي — افتح التطبيق من Chrome');
         return;
       }
 
@@ -410,79 +638,90 @@
         const rec = new Ctor();
         rec.lang = 'ar-SA';
         rec.interimResults = true;
-        rec.continuous = false;
+        rec.continuous = true;
         activeRecognition = rec;
-        state.isListening = true;
-        state.voiceTarget = target;
-        state.voiceTranscript = '';
-        render();
 
         rec.onresult = event => {
-          let text = '';
+          let latestSegment = '';
+          let fullSession = '';
+          let isFinalSeg = false;
+
           for (let i = 0; i < event.results.length; i++) {
-            text += event.results[i][0].transcript + ' ';
+            const chunk = event.results[i][0].transcript || '';
+            fullSession += chunk + ' ';
+            if (i >= event.resultIndex) {
+              latestSegment += chunk + ' ';
+              if (event.results[i].isFinal) isFinalSeg = true;
+            }
           }
-          text = text.trim();
-          state.voiceTranscript = text;
-          if (target === 'quiz') {
-            state.quizInput = text;
-            const box = document.getElementById('quizTypingInput');
-            if (box) box.value = text;
-          } else if (target === 'quran') {
+
+          const liveText = (latestSegment.trim() || fullSession.trim());
+          state.voiceTranscript = liveText;
+
+          if (target === 'quran') {
             const liveBox = document.getElementById('quranVoiceLive');
-            if (liveBox) liveBox.textContent = text;
+            if (liveBox) liveBox.textContent = liveText;
+            evaluateLiveQuranSpeech(fullSession.trim(), isFinalSeg);
+          } else if (target === 'quiz') {
+            evaluateLiveQuizSpeech(fullSession.trim(), isFinalSeg);
           }
         };
 
         rec.onerror = event => {
-          state.isListening = false;
-          state.voiceTarget = null;
-          activeRecognition = null;
-          const msg = event.error === 'not-allowed'
-            ? 'يرجى السماح بصلاحية الميكروفون للمتصفح'
-            : 'لم ألتقط الصوت بوضوح — حاول مرة أخرى';
-          showToast(msg);
-          render();
+          if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+            userRequestedStop = true;
+            state.isListening = false;
+            state.voiceTarget = null;
+            activeRecognition = null;
+            showToast('يرجى السماح بصلاحية الميكروفون للمتصفح');
+            render();
+          }
+          // Ignore 'no-speech' or 'aborted' so continuous auto-restart handles pauses smoothly
         };
 
         rec.onend = () => {
-          const finalTxt = state.voiceTranscript.trim();
-          const tgt = state.voiceTarget;
-          state.isListening = false;
-          state.voiceTarget = null;
           activeRecognition = null;
-
-          if (tgt === 'quran' && finalTxt) {
-            const surah = state.surahs.find(s => s.id === state.selectedSurahId) || state.surahs[0];
-            if (surah) {
-              const normSpoken = normalizeArabic(finalTxt);
-              let matchedCount = 0;
-              surah.ayahs.forEach((ayah, idx) => {
-                const key = `${surah.id}_${idx}`;
-                const normAyah = normalizeArabic(ayah);
-                const words = normAyah.split(' ').filter(w => w.length >= 2);
-                const hits = words.filter(w => normSpoken.includes(w)).length;
-                if (normSpoken.includes(normAyah) || (words.length > 0 && hits / words.length >= 0.5)) {
-                  state.revealedAyahs[key] = true;
-                  matchedCount++;
-                }
-              });
-              showToast(matchedCount > 0 ? `أحسنت! تم التحقق وكشف ${matchedCount} آية ✓` : 'حاول تلاوة الآية بصوت أوضح');
-            }
-          } else if (tgt === 'quiz' && finalTxt) {
-            state.quizInput = finalTxt;
-            showToast('تم تحويل صوتك لنص — اضغط «تحقق من الحفظ»');
+          if (!userRequestedStop && state.isListening && state.voiceTarget === target) {
+            // Auto-restart seamlessly so Android Chrome never cuts off mid-surah
+            clearTimeout(restartTimer);
+            restartTimer = setTimeout(() => {
+              if (!userRequestedStop && state.isListening && state.voiceTarget === target) {
+                launchRecognitionSession(target);
+              }
+            }, 180);
+          } else {
+            state.isListening = false;
+            state.voiceTarget = null;
+            render();
           }
-          render();
         };
 
         rec.start();
       } catch (err) {
+        userRequestedStop = true;
         state.isListening = false;
         state.voiceTarget = null;
-        showToast('تعذر تشغيل الميكروفون في هذا المتصفح');
+        showToast('تعذر تشغيل الميكروفون');
         render();
       }
+    }
+
+    function startVoiceListening(target) {
+      if (state.isListening) {
+        stopVoiceListening();
+        return;
+      }
+      userRequestedStop = false;
+      state.isListening = true;
+      state.voiceTarget = target;
+      state.voiceTranscript = '';
+      if (target === 'quran') {
+        const surah = state.surahs.find(s => s.id === state.selectedSurahId) || state.surahs[0];
+        state.quranReciteIdx = surah ? findNextUnrevealedAyah(surah) : 0;
+        state.quranCorrection = null;
+      }
+      render();
+      launchRecognitionSession(target);
     }
 
     function speakArabic(text) {
@@ -720,19 +959,49 @@
 
               ${state.quranHideMode ? `<p class="text-xs accent-text font-semibold">وضع التسميع مفعّل: اتلُ الآيات بالضغط على «تسميع صوتي» لتنكشف تلقائياً، أو اضغط على أي آية لكشفها.</p>` : ''}
               ${state.isListening && state.voiceTarget === 'quran' ? `
-                <div class="rounded-xl bg-rose-500/10 border border-rose-500/30 p-3 text-xs text-rose-600 flex items-center gap-2">
-                  <i data-lucide="mic" class="w-4 h-4 shrink-0"></i>
-                  <span id="quranVoiceLive" class="font-semibold">${escapeHtml(state.voiceTranscript || 'جاري الاستماع لتلاوتك... اقرأ الآن')}</span>
+                <div class="rounded-xl bg-rose-500/10 border border-rose-500/30 p-3.5 text-xs text-rose-700 space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-extrabold flex items-center gap-1.5">
+                      <i data-lucide="mic" class="w-4 h-4 shrink-0"></i>
+                      <span>الاستماع المستمر مفعّل — اقرأ السورة كاملة بدون توقف</span>
+                    </span>
+                    <button type="button" id="stopQuranVoiceBtn" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-bold shrink-0">إيقاف</button>
+                  </div>
+                  <div id="quranVoiceLive" class="font-semibold opacity-90">${escapeHtml(state.voiceTranscript || 'بانتظار صوتك... ابدأ التلاوة الآن')}</div>
+                </div>
+              ` : ''}
+
+              ${state.quranCorrection ? `
+                <div class="rounded-xl bg-amber-500/15 border border-amber-500/40 p-3.5 text-xs space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-extrabold text-amber-700 flex items-center gap-1.5">
+                      <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+                      <span>تصحيح مباشر للآية رقم (${state.quranCorrection.ayahNum}):</span>
+                    </span>
+                    <button type="button" id="speakCorrectionAyahBtn" class="px-2.5 py-1 rounded-lg bg-amber-600 text-white text-[11px] font-bold flex items-center gap-1">
+                      <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+                      <span>استمع للآية</span>
+                    </button>
+                  </div>
+                  <div class="quran-text text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-relaxed">${escapeHtml(state.quranCorrection.expected)}</div>
+                  <div class="text-[11px] text-amber-700">أعد قراءة هذه الآية الآن لتنكشف تلقائياً وتكمل السورة.</div>
                 </div>
               ` : ''}
 
               <div class="space-y-2.5">
                 ${surah.ayahs.map((ayah, idx) => {
                   const key = `${surah.id}_${idx}`;
-                  const isRevealed = !state.quranHideMode || !!state.revealedAyahs[key];
+                  const wasMatched = !!state.revealedAyahs[key];
+                  const isRevealed = !state.quranHideMode || wasMatched;
+                  const isCurrentTarget = state.quranHideMode && state.isListening && state.voiceTarget === 'quran' && idx === state.quranReciteIdx;
+                  const rowBorder = wasMatched && state.quranHideMode
+                    ? 'border-emerald-500/60 bg-emerald-500/10'
+                    : (isCurrentTarget ? 'border-2 border-rose-500/70 ' + c.subtleBg : 'border-slate-200/60 ' + c.subtleBg);
                   return `
-                    <button type="button" data-reveal-ayah="${key}" class="w-full text-right rounded-xl border border-slate-200/60 p-3.5 ${c.subtleBg} hover:border-emerald-500/60 transition flex items-start gap-3">
-                      <span class="w-7 h-7 rounded-full accent-soft-bg accent-text text-xs font-extrabold flex items-center justify-center shrink-0 mt-1">${idx + 1}</span>
+                    <button type="button" data-reveal-ayah="${key}" class="w-full text-right rounded-xl border p-3.5 ${rowBorder} hover:border-emerald-500/60 transition flex items-start gap-3">
+                      <span class="w-7 h-7 rounded-full ${wasMatched && state.quranHideMode ? 'bg-emerald-600 text-white' : 'accent-soft-bg accent-text'} text-xs font-extrabold flex items-center justify-center shrink-0 mt-1">
+                        ${wasMatched && state.quranHideMode ? '✓' : (idx + 1)}
+                      </span>
                       <span class="quran-text text-lg sm:text-xl flex-1 ${state.quranHideMode ? (isRevealed ? 'masked-ayah revealed' : 'masked-ayah') : ''}">
                         ${escapeHtml(ayah)}
                       </span>
@@ -821,35 +1090,50 @@
 
       // Files section
       const activeFile = state.files.find(f => f.id === state.selectedFileId) || state.files[0];
+      const activePdfUrl = activeFile && activeFile.type === 'pdf' ? (pdfBlobUrlCache[activeFile.id] || activeFile.blobUrl || null) : null;
+
       return `
         ${sectionTabs}
 
         <!-- Real File Upload Box -->
-        <div class="rounded-2xl border-2 border-dashed accent-border accent-soft-bg p-6 text-center space-y-3">
+        <div class="rounded-2xl border-2 border-dashed accent-border accent-soft-bg p-5 sm:p-6 text-center space-y-3">
           <div class="w-12 h-12 mx-auto rounded-2xl accent-bg text-white flex items-center justify-center shadow-sm">
             <i data-lucide="upload-cloud" class="w-6 h-6"></i>
           </div>
           <div>
-            <h3 class="text-sm sm:text-base font-extrabold">ارفع ملفاتك الدراسية من جهازك</h3>
-            <p class="text-xs ${c.muted} mt-1">يدعم ملفات النصوص (.txt, .md) وملفات PDF للمعاينة وإضافة ملاحظات الحفظ</p>
+            <h3 class="text-sm sm:text-base font-extrabold">ارفع كتبك الدراسية (PDF) وملفاتك على موبايلك</h3>
+            <p class="text-xs ${c.muted} mt-1">يحفظ ملفات PDF داخل ذاكرة الموبايل الدائمة ويستخرج النص منها تلقائياً لتحويلها لبطاقات تسميع ومراجعة</p>
           </div>
           <label class="inline-flex items-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-bold text-white accent-bg rounded-xl cursor-pointer transition shadow-sm">
             <i data-lucide="folder-plus" class="w-4 h-4"></i>
-            <span>اختر ملفاً من جهازك</span>
-            <input id="fileUploadInput" type="file" accept=".txt,.md,.pdf,.json" class="hidden" />
+            <span>اختر كتاب PDF أو ملف نصي</span>
+            <input id="fileUploadInput" type="file" accept=".pdf,.txt,.md,.json" multiple class="hidden" />
           </label>
+          ${state.pdfExtracting ? `
+            <div class="mt-2 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/80 text-emerald-700 text-xs font-bold shadow-sm">
+              <i data-lucide="loader" class="w-4 h-4 animate-spin"></i>
+              <span>${escapeHtml(state.pdfProgressText || 'جاري حفظ الكتاب واستخراج النص...')}</span>
+            </div>
+          ` : ''}
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div class="lg:col-span-5 space-y-2.5">
-            <h3 class="text-sm font-extrabold">ملفاتي (${state.files.length})</h3>
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-extrabold">كتبي وملفاتي المحفوظة (${state.files.length})</h3>
+              <span class="text-[11px] accent-text font-semibold">حفظ دائم بالهاتف</span>
+            </div>
             ${state.files.map(f => `
               <div class="rounded-2xl border p-3.5 flex items-center justify-between gap-2 transition ${activeFile && activeFile.id === f.id ? 'accent-border accent-soft-bg' : c.surface}">
                 <button type="button" data-select-file="${f.id}" class="flex items-center gap-2.5 text-right flex-1 min-w-0">
-                  <i data-lucide="${f.type === 'pdf' ? 'file-text' : 'file-code'}" class="w-5 h-5 accent-text shrink-0"></i>
+                  <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${f.type === 'pdf' ? 'bg-rose-500/15 text-rose-600' : 'accent-soft-bg accent-text'}">
+                    <i data-lucide="${f.type === 'pdf' ? 'book-text' : 'file-code'}" class="w-5 h-5"></i>
+                  </div>
                   <div class="min-w-0">
                     <div class="text-xs sm:text-sm font-bold truncate">${escapeHtml(f.name)}</div>
-                    <div class="text-[11px] ${c.muted}">${escapeHtml(f.size)}</div>
+                    <div class="text-[11px] ${c.muted}">
+                      ${escapeHtml(f.size)}${f.pages ? ` • ${f.pages} صفحة` : ''}${f.type === 'pdf' ? ' • محفوظ محلياً' : ''}
+                    </div>
                   </div>
                 </button>
                 <button type="button" data-del-file="${f.id}" class="p-1.5 text-slate-400 hover:text-rose-500 transition" title="حذف الملف">
@@ -861,23 +1145,46 @@
 
           <div class="lg:col-span-7">
             ${activeFile ? `
-              <div class="rounded-2xl border ${c.surface} p-5 shadow-sm space-y-3">
+              <div class="rounded-2xl border ${c.surface} p-5 shadow-sm space-y-3.5">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 pb-3">
-                  <h3 class="text-sm sm:text-base font-extrabold truncate">${escapeHtml(activeFile.name)}</h3>
-                  ${activeFile.type !== 'pdf' ? `
-                    <button type="button" id="convertFileToCardsBtn" class="px-3 py-1.5 text-xs font-bold text-white accent-bg rounded-xl transition flex items-center gap-1.5">
-                      <i data-lucide="sparkles" class="w-4 h-4"></i>
-                      <span>تحويل لبطاقات مراجعة</span>
-                    </button>
-                  ` : ''}
+                  <div class="min-w-0">
+                    <h3 class="text-sm sm:text-base font-extrabold truncate">${escapeHtml(activeFile.name)}</h3>
+                    <p class="text-[11px] ${c.muted}">${activeFile.type === 'pdf' ? 'كتاب PDF محفوظ في ذاكرة الجهاز' : 'ملف نصي'}</p>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    ${activeFile.type === 'pdf' ? `
+                      <div class="inline-flex ${c.subtleBg} p-0.5 rounded-lg">
+                        <button type="button" data-file-view="text" class="px-2.5 py-1 text-[11px] font-bold rounded-md transition ${state.fileViewMode === 'text' ? 'accent-bg text-white' : c.muted}">النص المستخرج</button>
+                        <button type="button" data-file-view="pdf" class="px-2.5 py-1 text-[11px] font-bold rounded-md transition ${state.fileViewMode === 'pdf' ? 'accent-bg text-white' : c.muted}">عرض PDF</button>
+                      </div>
+                    ` : ''}
+                    ${activeFile.content && activeFile.content.trim().length > 10 ? `
+                      <button type="button" id="convertFileToCardsBtn" class="px-3 py-1.5 text-xs font-bold text-white accent-bg rounded-xl transition flex items-center gap-1.5">
+                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                        <span>تحويل لبطاقات وتسميع</span>
+                      </button>
+                    ` : ''}
+                  </div>
                 </div>
-                ${activeFile.type === 'pdf' ? (
-                  activeFile.blobUrl
-                    ? `<iframe src="${activeFile.blobUrl}" class="w-full h-96 rounded-xl border border-slate-200"></iframe>`
-                    : `<div class="p-6 text-center text-xs ${c.muted}">تم حفظ اسم ملف PDF. أعد رفعه لمعاينته مباشرة في هذه الجلسة.</div>`
-                ) : `
-                  <div class="text-sm leading-8 whitespace-pre-line max-h-96 overflow-y-auto">${escapeHtml(activeFile.content)}</div>
-                `}
+
+                ${activeFile.type === 'pdf' && state.fileViewMode === 'pdf' ? (
+                  activePdfUrl
+                    ? `<div class="space-y-2">
+                        <iframe src="${activePdfUrl}" class="w-full h-96 rounded-xl border border-slate-200"></iframe>
+                        <a href="${activePdfUrl}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 text-xs font-bold accent-text hover:underline">
+                          <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                          <span>فتح ملف PDF بملء الشاشة</span>
+                        </a>
+                      </div>`
+                    : `<div class="p-6 text-center text-xs ${c.muted}">جاري تحميل ملف PDF من ذاكرة الهاتف...</div>`
+                ) : (
+                  activeFile.content && activeFile.content.trim().length > 0
+                    ? `<div class="text-sm leading-8 whitespace-pre-line max-h-96 overflow-y-auto p-3 rounded-xl ${c.subtleBg}">${escapeHtml(activeFile.content)}</div>`
+                    : `<div class="p-5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 leading-relaxed space-y-2">
+                        <div class="font-bold">لم يتم العثور على نص رقمي قابل للاستخراج في هذا الملف.</div>
+                        <div>غالباً هذا الـ PDF عبارة عن صفحات مصوّرة (سكانر). يمكنك الضغط على <strong>«عرض PDF»</strong> لقراءته مباشرة وإضافة بطاقاتك من الصفحة الرئيسية.</div>
+                      </div>`
+                )}
               </div>
             ` : ''}
           </div>
@@ -1284,8 +1591,11 @@
       // Quran listeners
       document.querySelectorAll('[data-select-surah]').forEach(btn => {
         btn.addEventListener('click', () => {
+          stopVoiceListening(true);
           state.selectedSurahId = btn.dataset.selectSurah;
           state.revealedAyahs = {};
+          state.quranReciteIdx = 0;
+          state.quranCorrection = null;
           render();
         });
       });
@@ -1296,6 +1606,20 @@
           state.quranHideMode = !state.quranHideMode;
           state.revealedAyahs = {};
           render();
+        });
+      }
+
+      const stopQuranVoiceBtn = document.getElementById('stopQuranVoiceBtn');
+      if (stopQuranVoiceBtn) {
+        stopQuranVoiceBtn.addEventListener('click', () => stopVoiceListening());
+      }
+
+      const speakCorrBtn = document.getElementById('speakCorrectionAyahBtn');
+      if (speakCorrBtn) {
+        speakCorrBtn.addEventListener('click', () => {
+          if (state.quranCorrection && state.quranCorrection.expected) {
+            speakArabic(state.quranCorrection.expected);
+          }
         });
       }
 
@@ -1436,30 +1760,89 @@
       // Files listeners
       const fileInput = document.getElementById('fileUploadInput');
       if (fileInput) {
-        fileInput.addEventListener('change', e => {
-          const file = e.target.files && e.target.files[0];
-          if (!file) return;
-          const sizeKB = (file.size / 1024).toFixed(1) + ' KB';
-          const isPdf = file.name.toLowerCase().endsWith('.pdf') || file.type === 'application/pdf';
-          if (isPdf) {
-            const blobUrl = URL.createObjectURL(file);
-            const id = 'file_' + Date.now();
-            state.files.unshift({ id, name: file.name, size: sizeKB, type: 'pdf', content: '', blobUrl });
-            state.selectedFileId = id;
-            saveState();
-            render();
-            showToast(`تم رفع ملف PDF: ${file.name}`);
-          } else {
-            const reader = new FileReader();
-            reader.onload = ev => {
-              const id = 'file_' + Date.now();
-              state.files.unshift({ id, name: file.name, size: sizeKB, type: 'text', content: String(ev.target.result || '') });
-              state.selectedFileId = id;
-              saveState();
+        fileInput.addEventListener('change', async e => {
+          const uploadedFiles = Array.from(e.target.files || []);
+          if (!uploadedFiles.length) return;
+
+          for (const file of uploadedFiles) {
+            const sizeText = file.size >= 1024 * 1024
+              ? (file.size / (1024 * 1024)).toFixed(2) + ' MB'
+              : (file.size / 1024).toFixed(1) + ' KB';
+            const isPdf = file.name.toLowerCase().endsWith('.pdf') || file.type === 'application/pdf';
+
+            if (isPdf) {
+              const id = 'file_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+              state.pdfExtracting = true;
+              state.pdfProgressText = `جاري حفظ «${file.name}» واستخراج النص...`;
               render();
-              showToast(`تم استيراد الملف: ${file.name}`);
-            };
-            reader.readAsText(file);
+
+              try {
+                // Save permanent binary PDF to IndexedDB on the user's phone
+                await savePdfBlobToDB(id, file);
+                pdfBlobUrlCache[id] = URL.createObjectURL(file);
+
+                // Extract text from PDF pages using PDF.js
+                const arrayBuffer = await file.arrayBuffer();
+                let extractedText = '';
+                let totalPages = 0;
+                try {
+                  const res = await extractTextFromPdfBuffer(arrayBuffer, (cur, maxP, tot) => {
+                    state.pdfProgressText = `جاري قراءة صفحة ${cur} من ${maxP} (${file.name})...`;
+                    const spinLabel = document.querySelector('#mainContent .animate-spin + span');
+                    if (spinLabel) spinLabel.textContent = state.pdfProgressText;
+                  });
+                  extractedText = res.text;
+                  totalPages = res.totalPages;
+                } catch (pdfErr) {
+                  extractedText = '';
+                }
+
+                state.files.unshift({
+                  id,
+                  name: file.name,
+                  size: sizeText,
+                  type: 'pdf',
+                  pages: totalPages || undefined,
+                  content: extractedText
+                });
+                state.selectedFileId = id;
+                state.fileViewMode = extractedText.trim().length > 10 ? 'text' : 'pdf';
+                saveState();
+                showToast(
+                  extractedText.trim().length > 10
+                    ? `تم حفظ «${file.name}» واستخراج النص بنجاح ✓`
+                    : `تم حفظ «${file.name}» في هاتفك (ملف مصوّر بدون نص رقمي)`
+                );
+              } catch (err) {
+                showToast('حدث خطأ أثناء حفظ ملف PDF');
+              } finally {
+                state.pdfExtracting = false;
+                state.pdfProgressText = '';
+                render();
+              }
+            } else {
+              await new Promise(resolve => {
+                const reader = new FileReader();
+                reader.onload = ev => {
+                  const id = 'file_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+                  state.files.unshift({
+                    id,
+                    name: file.name,
+                    size: sizeText,
+                    type: 'text',
+                    content: String(ev.target.result || '')
+                  });
+                  state.selectedFileId = id;
+                  state.fileViewMode = 'text';
+                  saveState();
+                  showToast(`تم حفظ الملف: ${file.name}`);
+                  resolve();
+                };
+                reader.onerror = () => resolve();
+                reader.readAsText(file);
+              });
+              render();
+            }
           }
         });
       }
@@ -1467,18 +1850,28 @@
       document.querySelectorAll('[data-select-file]').forEach(btn => {
         btn.addEventListener('click', () => {
           state.selectedFileId = btn.dataset.selectFile;
+          const f = state.files.find(x => x.id === state.selectedFileId);
+          state.fileViewMode = (f && f.content && f.content.trim().length > 10) ? 'text' : 'pdf';
+          render();
+        });
+      });
+
+      document.querySelectorAll('[data-file-view]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.fileViewMode = btn.dataset.fileView;
           render();
         });
       });
 
       document.querySelectorAll('[data-del-file]').forEach(btn => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', async () => {
           const id = btn.dataset.delFile;
+          await deletePdfBlobFromDB(id);
           state.files = state.files.filter(f => f.id !== id);
           if (state.selectedFileId === id) state.selectedFileId = state.files[0] ? state.files[0].id : null;
           saveState();
           render();
-          showToast('تم حذف الملف');
+          showToast('تم حذف الملف من ذاكرة التطبيق');
         });
       });
 
@@ -1487,10 +1880,20 @@
         convertFileBtn.addEventListener('click', () => {
           const file = state.files.find(f => f.id === state.selectedFileId) || state.files[0];
           if (!file || !file.content) return;
-          const lines = file.content.split('\n').map(l => l.trim()).filter(l => l.length > 4);
+          const lines = file.content
+            .split('\n')
+            .map(l => l.trim())
+            .filter(l => l.length >= 12 && !l.startsWith('--- صفحة'));
+          if (!lines.length) {
+            showToast('لم يتم العثور على جمل كافية لتحويلها إلى بطاقات');
+            return;
+          }
           let added = 0;
-          lines.slice(0, 10).forEach((line, idx) => {
-            const front = `تذكّر النقطة (${idx + 1}) من ملف «${file.name}»`;
+          const cleanName = file.name.replace(/\.(pdf|txt|md)$/i, '');
+          lines.slice(0, 15).forEach((line, idx) => {
+            const words = line.split(' ');
+            const promptPart = words.length > 4 ? words.slice(0, 3).join(' ') + '...' : `النقطة (${idx + 1})`;
+            const front = `من «${cleanName}»: أكمل أو اشرح «${promptPart}»`;
             if (!state.cards.some(x => x.back === line)) {
               state.cards.unshift({ id: Date.now() + idx, deckId: 'files', front, back: line, due: true });
               added++;
@@ -1498,10 +1901,11 @@
           });
           saveState();
           state.activeDeckFilter = 'files';
-          state.reviewMode = 'flashcards';
+          state.reviewMode = 'quiz';
+          startQuizSession();
           state.activeTab = 'review';
           render();
-          showToast(added > 0 ? `تم تحويل ${added} سطور إلى بطاقات مراجعة` : 'البطاقات مضافة مسبقاً');
+          showToast(added > 0 ? `تم توليد ${added} بطاقة للتسميع والمراجعة من كتابك ✓` : 'بطاقات هذا الكتاب مضافة بالفعل — ابدأ التسميع!');
         });
       }
 
@@ -1799,6 +2203,7 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       render();
+      hydrateSavedPdfUrls();
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('./sw.js').then(reg => {
           reg.update().catch(() => {});
