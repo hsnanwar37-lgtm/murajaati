@@ -355,6 +355,7 @@
         isListening: false,
         voiceTarget: null, // 'quiz' | 'quran'
         voiceTranscript: '',
+        strictVoiceMode: true,
         quranReciteIdx: 0,
         quranCorrection: null, // { ayahNum, expected, spoken }
         pinEnabled: false,
@@ -977,6 +978,17 @@
       return hits / targetWords.length;
     }
 
+    function exactWordMatch(spokenText, targetText) {
+      const spoken = normalizeArabic(spokenText).split(' ').filter(Boolean);
+      const target = normalizeArabic(targetText).split(' ').filter(Boolean);
+      if (!spoken.length) return { status: 'empty', missing: target[0] || '' };
+      let samePrefix = 0;
+      while (samePrefix < spoken.length && samePrefix < target.length && spoken[samePrefix] === target[samePrefix]) samePrefix++;
+      if (samePrefix === spoken.length && spoken.length < target.length) return { status: 'partial', missing: target[samePrefix] || '' };
+      if (spoken.length === target.length && samePrefix === target.length) return { status: 'match' };
+      return { status: 'mismatch', expected: target[samePrefix] || '', spoken: spoken[samePrefix] || '' };
+    }
+
     function getActiveSurahRange(surah) {
       const total = surah ? surah.ayahs.length : 0;
       const start = Math.max(0, Math.min(total - 1, (state.quranRangeStart || 1) - 1));
@@ -1008,6 +1020,17 @@
       while (idx <= end) {
         const ayahText = surah.ayahs[idx];
         const normAyah = normalizeArabic(ayahText);
+        if (state.strictVoiceMode) {
+          const exact = exactWordMatch(spokenText, ayahText);
+          if (exact.status === 'match') {
+            state.revealedAyahs[`${surah.id}_${idx}`] = true;
+            state.quranCorrection = null;
+            idx++;
+            state.quranReciteIdx = idx;
+            advanced = true;
+          }
+          break;
+        }
         const ratio = computeWordMatchRatio(normSpoken, normAyah);
         if (ratio >= 0.52) {
           state.revealedAyahs[`${surah.id}_${idx}`] = true;
@@ -1030,14 +1053,16 @@
       }
 
       const spokenWords = normSpoken.split(' ').filter(Boolean);
-      if (isFinalSegment && spokenWords.length >= 2) {
+      if (isFinalSegment && spokenWords.length >= 1) {
         const expectedAyah = surah.ayahs[idx];
         const ratio = computeWordMatchRatio(normSpoken, normalizeArabic(expectedAyah));
-        if (ratio < 0.52) {
+        const strictMismatch = state.strictVoiceMode && exactWordMatch(spokenText, expectedAyah).status === 'mismatch';
+        if ((state.strictVoiceMode && strictMismatch) || (!state.strictVoiceMode && ratio < 0.52)) {
           state.quranCorrection = {
             ayahNum: idx + 1,
             expected: expectedAyah,
-            spoken: spokenText
+            spoken: spokenText,
+            strict: state.strictVoiceMode
           };
           render();
         }
@@ -1056,9 +1081,10 @@
       const normSpoken = normalizeArabic(spokenText);
       const normAns = normalizeArabic(current.back);
       const ratio = computeWordMatchRatio(normSpoken, normAns);
+      const exact = state.strictVoiceMode ? exactWordMatch(spokenText, current.back) : null;
 
       // Auto-confirm immediately when spoken answer matches strongly
-      if (ratio >= 0.65) {
+      if ((state.strictVoiceMode && exact.status === 'match') || (!state.strictVoiceMode && ratio >= 0.65)) {
         stopVoiceListening(true); stopKidsReading(true);
         state.quizAnswered = true;
         state.quizLastCorrect = true;
@@ -1068,7 +1094,7 @@
         saveState();
         showToast('تسميع صحيح! تم التحقق تلقائياً ✓');
         render();
-      } else if (isFinalSegment && normSpoken.split(' ').length >= 3) {
+      } else if (isFinalSegment && normSpoken.split(' ').length >= 1) {
         // Show gentle live hint without cutting off if user wants to retry
         showToast('حاول إعادة الصياغة أو اضغط «تحقق من الحفظ»');
       }
@@ -1108,7 +1134,7 @@
           if (target === 'quran') {
             const liveBox = document.getElementById('quranVoiceLive');
             if (liveBox) liveBox.textContent = liveText;
-            evaluateLiveQuranSpeech(fullSession.trim(), isFinalSeg);
+            evaluateLiveQuranSpeech(state.strictVoiceMode ? liveText.trim() : fullSession.trim(), isFinalSeg);
           } else if (target === 'quiz') {
             evaluateLiveQuizSpeech(fullSession.trim(), isFinalSeg);
           }
@@ -1705,6 +1731,10 @@
                   <button type="button" id="quranVoiceReciteBtn" class="px-3 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 ${state.isListening && state.voiceTarget === 'quran' ? 'bg-rose-600 text-white mic-pulse' : 'bg-rose-500/15 text-rose-600 hover:bg-rose-500/25'}">
                     <i data-lucide="mic" class="w-4 h-4"></i>
                     <span>${state.isListening && state.voiceTarget === 'quran' ? 'جاري الاستماع...' : 'تسميع صوتي'}</span>
+                  </button>
+                  <button type="button" id="toggleStrictVoiceBtn" class="px-3 py-1.5 text-xs font-bold rounded-xl border ${state.strictVoiceMode ? 'accent-bg text-white border-transparent' : c.chipIdle} transition flex items-center gap-1.5" title="مطابقة الكلمات فقط بدون تجويد">
+                    <i data-lucide="scan-text" class="w-4 h-4"></i>
+                    <span>${state.strictVoiceMode ? 'حفظ صارم ✓' : 'حفظ متسامح'}</span>
                   </button>
                   <button type="button" id="speakQuranPassageBtn" class="px-3 py-1.5 text-xs font-bold rounded-xl border ${c.chipIdle} transition flex items-center gap-1.5">
                     <i data-lucide="volume-2" class="w-4 h-4"></i>
@@ -2596,6 +2626,16 @@
       const stopQuranVoiceBtn = document.getElementById('stopQuranVoiceBtn');
       if (stopQuranVoiceBtn) {
         stopQuranVoiceBtn.addEventListener('click', () => stopVoiceListening());
+      }
+
+      const toggleStrictVoiceBtn = document.getElementById('toggleStrictVoiceBtn');
+      if (toggleStrictVoiceBtn) {
+        toggleStrictVoiceBtn.addEventListener('click', () => {
+          state.strictVoiceMode = !state.strictVoiceMode;
+          saveState();
+          render();
+          showToast(state.strictVoiceMode ? 'تم تفعيل الحفظ الصارم: الكلمات بالترتيب فقط' : 'تم تفعيل الوضع المتسامح');
+        });
       }
 
       const speakQuranPassageBtn = document.getElementById('speakQuranPassageBtn');
