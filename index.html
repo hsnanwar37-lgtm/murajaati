@@ -356,6 +356,7 @@
         voiceTarget: null, // 'quiz' | 'quran'
         voiceTranscript: '',
         strictVoiceMode: true,
+        recitationMistakes: [],
         quranReciteIdx: 0,
         quranCorrection: null, // { ayahNum, expected, spoken }
         pinEnabled: false,
@@ -1064,6 +1065,21 @@
             spoken: spokenText,
             strict: state.strictVoiceMode
           };
+          state.recitationMistakes = Array.isArray(state.recitationMistakes) ? state.recitationMistakes : [];
+          const mistakeKey = `${surah.id}:${idx}:${normalizeArabic(spokenText)}`;
+          if (!state.recitationMistakes.some(m => m.key === mistakeKey)) {
+            state.recitationMistakes.unshift({
+              key: mistakeKey,
+              surahId: surah.id,
+              surahName: surah.name,
+              ayahNum: idx + 1,
+              expected: expectedAyah,
+              spoken: spokenText,
+              at: Date.now()
+            });
+            state.recitationMistakes = state.recitationMistakes.slice(0, 100);
+            saveState();
+          }
           render();
         }
       }
@@ -1786,6 +1802,8 @@
                     </button>
                   </div>
                   <div class="quran-text text-base sm:text-lg font-bold leading-relaxed">${escapeHtml(state.quranCorrection.expected)}</div>
+                  <div class="text-rose-700"><strong>ما سمعه التطبيق:</strong> ${escapeHtml(state.quranCorrection.spoken)}</div>
+                  <div class="text-amber-700">تم تسجيل الخطأ للمراجعة. في الوضع الصارم يجب أن تطابق الكلمات النص بالترتيب، بدون فحص التجويد.</div>
                   <div class="text-[11px] text-amber-700">أعد قراءة هذه الآية الآن لتنكشف تلقائياً وتكمل التسميع.</div>
                 </div>
               ` : ''}
