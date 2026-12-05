@@ -1237,10 +1237,42 @@
       }
       try {
         window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(text);
+        const utter = new SpeechSynthesisUtterance(String(text || '').slice(0, 12000));
         utter.lang = 'ar-SA';
         utter.rate = 0.92;
         window.speechSynthesis.speak(utter);
+      } catch (e) {
+        showToast('تعذر تشغيل الصوت');
+      }
+    }
+
+    function speakArabicLong(text, rate = 0.88) {
+      if (!('speechSynthesis' in window)) {
+        showToast('القراءة الصوتية غير مدعومة في هذا المتصفح');
+        return;
+      }
+      const source = String(text || '').trim();
+      if (!source) return;
+      try {
+        window.speechSynthesis.cancel();
+        // تقسيم الدرس إلى مقاطع قصيرة حتى لا يتوقف صوت Android مع النصوص الطويلة.
+        const chunks = [];
+        let rest = source.slice(0, 30000);
+        while (rest.length) {
+          let cut = Math.min(650, rest.length);
+          if (cut < rest.length) {
+            const boundary = Math.max(rest.lastIndexOf('\n', cut), rest.lastIndexOf('،', cut), rest.lastIndexOf(' ', cut));
+            if (boundary > 180) cut = boundary + 1;
+          }
+          chunks.push(rest.slice(0, cut).trim());
+          rest = rest.slice(cut).trim();
+        }
+        chunks.forEach(chunk => {
+          const utter = new SpeechSynthesisUtterance(chunk);
+          utter.lang = 'ar-SA';
+          utter.rate = rate;
+          window.speechSynthesis.speak(utter);
+        });
       } catch (e) {
         showToast('تعذر تشغيل الصوت');
       }
@@ -1661,6 +1693,10 @@
                     <i data-lucide="mic" class="w-4 h-4"></i>
                     <span>${state.isListening && state.voiceTarget === 'quran' ? 'جاري الاستماع...' : 'تسميع صوتي'}</span>
                   </button>
+                  <button type="button" id="speakQuranPassageBtn" class="px-3 py-1.5 text-xs font-bold rounded-xl border ${c.chipIdle} transition flex items-center gap-1.5">
+                    <i data-lucide="volume-2" class="w-4 h-4"></i>
+                    <span>استمع للورد</span>
+                  </button>
                   <button type="button" id="convertSurahToCardsBtn" class="px-3 py-1.5 text-xs font-bold text-white accent-bg rounded-xl transition flex items-center gap-1.5">
                     <i data-lucide="sparkles" class="w-4 h-4"></i>
                     <span>تحويل لاختبار</span>
@@ -1781,10 +1817,16 @@
                       <h3 class="text-base font-extrabold">${escapeHtml(activeBook.title)}</h3>
                       <span class="text-xs ${c.muted}">${escapeHtml(activeBook.category)}</span>
                     </div>
-                    <button type="button" id="convertBookToCardsBtn" class="px-3 py-1.5 text-xs font-bold text-white accent-bg rounded-xl transition flex items-center gap-1.5">
+                    <div class="flex flex-wrap gap-2">
+                      <button type="button" id="speakBookBtn" class="px-3 py-1.5 text-xs font-bold rounded-xl border ${c.chipIdle} transition flex items-center gap-1.5">
+                        <i data-lucide="volume-2" class="w-4 h-4"></i>
+                        <span>استمع للدرس</span>
+                      </button>
+                      <button type="button" id="convertBookToCardsBtn" class="px-3 py-1.5 text-xs font-bold text-white accent-bg rounded-xl transition flex items-center gap-1.5">
                       <i data-lucide="layers" class="w-4 h-4"></i>
-                      <span>استخراج بطاقات مراجعة</span>
-                    </button>
+                        <span>استخراج بطاقات مراجعة</span>
+                      </button>
+                    </div>
                   </div>
                   <div class="text-sm leading-8 whitespace-pre-line">${escapeHtml(activeBook.content)}</div>
                 </div>
@@ -1981,6 +2023,10 @@
                       </div>
                     ` : ''}
                     ${activeFile.content && activeFile.content.trim().length > 10 ? `
+                      <button type="button" id="speakFileBtn" class="px-3 py-1.5 text-xs font-bold rounded-xl border ${c.chipIdle} transition flex items-center gap-1.5">
+                        <i data-lucide="volume-2" class="w-4 h-4"></i>
+                        <span>استمع للنص</span>
+                      </button>
                       <button type="button" id="openFileInKidsBtn" class="px-3 py-1.5 text-xs font-bold text-white bg-amber-500 hover:bg-amber-600 rounded-xl transition flex items-center gap-1.5">
                         <i data-lucide="volume-2" class="w-4 h-4"></i>
                         <span>قراءة للأطفال</span>
@@ -2075,7 +2121,10 @@
 
           <div class="rounded-2xl border ${c.surface} p-5 space-y-2 shadow-sm">
             <span class="text-xs font-bold px-2.5 py-0.5 rounded-full accent-soft-bg accent-text">اختبر حفظك</span>
-            <div class="text-base font-bold leading-relaxed">${escapeHtml(current.front)}</div>
+            <div class="flex items-start justify-between gap-2">
+              <div class="text-base font-bold leading-relaxed">${escapeHtml(current.front)}</div>
+              <button type="button" id="speakQuizPromptBtn" class="shrink-0 px-2.5 py-1.5 rounded-lg border ${c.chipIdle} text-[11px] font-bold flex items-center gap-1" title="استمع للسؤال"><i data-lucide="volume-2" class="w-3.5 h-3.5"></i><span>استمع</span></button>
+            </div>
           </div>
 
           ${state.quizType === 'mcq' ? `
@@ -2110,6 +2159,7 @@
                 <div class="rounded-2xl p-4 text-xs sm:text-sm space-y-1.5 ${state.quizLastCorrect ? 'bg-emerald-500/15 text-emerald-700 border border-emerald-500/40' : 'bg-rose-500/15 text-rose-600 border border-rose-500/40'}">
                   <div class="font-extrabold">${state.quizLastCorrect ? 'إجابة صحيحة! أحسنت ✓' : 'تحتاج لمراجعة هذه النقطة:'}</div>
                   <div class="leading-relaxed"><strong>النص الصحيح:</strong> ${escapeHtml(current.back)}</div>
+                  <button type="button" id="speakQuizAnswerBtn" class="px-2.5 py-1.5 rounded-lg bg-white/60 border text-[11px] font-bold flex items-center gap-1"><i data-lucide="volume-2" class="w-3.5 h-3.5"></i><span>استمع للإجابة</span></button>
                 </div>
               `}
             </form>
@@ -2535,6 +2585,16 @@
         stopQuranVoiceBtn.addEventListener('click', () => stopVoiceListening());
       }
 
+      const speakQuranPassageBtn = document.getElementById('speakQuranPassageBtn');
+      if (speakQuranPassageBtn) {
+        speakQuranPassageBtn.addEventListener('click', () => {
+          const surah = getActiveSurahObj();
+          if (!surah) return;
+          const { start, end } = getActiveSurahRange(surah);
+          speakArabicLong(surah.ayahs.slice(start, end + 1).join('\n'), 0.8);
+        });
+      }
+
       const speakCorrBtn = document.getElementById('speakCorrectionAyahBtn');
       if (speakCorrBtn) {
         speakCorrBtn.addEventListener('click', () => {
@@ -2552,6 +2612,21 @@
             state.revealedAyahs = {};
           }
           startVoiceListening('quran');
+        });
+      }
+
+      const speakQuizPromptBtn = document.getElementById('speakQuizPromptBtn');
+      if (speakQuizPromptBtn) {
+        speakQuizPromptBtn.addEventListener('click', () => {
+          const cards = getFilteredAllCards();
+          if (cards[state.quizIndex]) speakArabic(cards[state.quizIndex].front);
+        });
+      }
+      const speakQuizAnswerBtn = document.getElementById('speakQuizAnswerBtn');
+      if (speakQuizAnswerBtn) {
+        speakQuizAnswerBtn.addEventListener('click', () => {
+          const cards = getFilteredAllCards();
+          if (cards[state.quizIndex]) speakArabicLong(cards[state.quizIndex].back, 0.86);
         });
       }
 
@@ -2676,6 +2751,23 @@
           state.activeTab = 'review';
           render();
           showToast(added > 0 ? `تم استخراج ${added} بطاقات مراجعة من الكتاب` : 'البطاقات موجودة بالفعل في المراجعة');
+        });
+      }
+
+      const speakBookBtn = document.getElementById('speakBookBtn');
+      if (speakBookBtn) {
+        speakBookBtn.addEventListener('click', () => {
+          const book = state.books.find(b => b.id === state.selectedBookId) || state.books[0];
+          if (book) speakArabicLong(book.content);
+        });
+      }
+
+      const speakFileBtn = document.getElementById('speakFileBtn');
+      if (speakFileBtn) {
+        speakFileBtn.addEventListener('click', () => {
+          const file = state.files.find(f => f.id === state.selectedFileId) || state.files[0];
+          if (file && file.content) speakArabicLong(file.content);
+          else showToast('هذا الملف مصوّر؛ أضف نص الدرس أو استخدم قارئ PDF');
         });
       }
 
