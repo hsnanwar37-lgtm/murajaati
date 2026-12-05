@@ -1119,6 +1119,44 @@
       return 'fb_' + (h >>> 0).toString(16);
     }
 
+    function bytesToBase64(bytes) {
+      let binary = '';
+      bytes.forEach(byte => { binary += String.fromCharCode(byte); });
+      return btoa(binary);
+    }
+
+    function base64ToBytes(value) {
+      const binary = atob(value);
+      return Uint8Array.from(binary, char => char.charCodeAt(0));
+    }
+
+    async function deriveBackupKey(passphrase, salt) {
+      const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+      return crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt, iterations: 150000, hash: 'SHA-256' },
+        material,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt']
+      );
+    }
+
+    async function encryptBackup(payload, passphrase) {
+      if (!crypto.subtle) throw new Error('Encryption unavailable');
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await deriveBackupKey(passphrase, salt);
+      const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(payload)));
+      return JSON.stringify({ version: 1, encrypted: true, algorithm: 'AES-GCM', kdf: 'PBKDF2-SHA256', iterations: 150000, salt: bytesToBase64(salt), iv: bytesToBase64(iv), data: bytesToBase64(new Uint8Array(encrypted)) }, null, 2);
+    }
+
+    async function decryptBackup(data, passphrase) {
+      if (!data || !data.encrypted) return data;
+      const key = await deriveBackupKey(passphrase, base64ToBytes(data.salt));
+      const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: base64ToBytes(data.iv) }, key, base64ToBytes(data.data));
+      return JSON.parse(new TextDecoder().decode(plain));
+    }
+
     function generateSalt() {
       if (window.crypto && window.crypto.getRandomValues) {
         const arr = new Uint8Array(12);
@@ -1266,8 +1304,12 @@
       } catch (e) {}
     }
 
+    function isCardDue(card) {
+      return Boolean(card && (card.due || !card.dueAt || card.dueAt <= Date.now()));
+    }
+
     function getDueCards() {
-      return state.cards.filter(c => c.due && (state.activeDeckFilter === 'all' || c.deckId === state.activeDeckFilter));
+      return state.cards.filter(c => isCardDue(c) && (state.activeDeckFilter === 'all' || c.deckId === state.activeDeckFilter));
     }
 
     function getFilteredAllCards() {
@@ -1320,7 +1362,7 @@
     }
 
     function renderHome(c) {
-      const totalDue = state.cards.filter(x => x.due).length;
+      const totalDue = state.cards.filter(isCardDue).length;
       const pct = Math.min(100, Math.round((state.reviewedToday / Math.max(1, state.dailyGoal)) * 100));
       const ringCirc = 2 * Math.PI * 28;
       const ringOffset = ringCirc - (pct / 100) * ringCirc;
@@ -1429,7 +1471,7 @@
             </div>
             ${state.decks.map(deck => {
               const deckCards = state.cards.filter(x => x.deckId === deck.id);
-              const deckDue = deckCards.filter(x => x.due).length;
+              const deckDue = deckCards.filter(isCardDue).length;
               const deckPct = deckCards.length ? Math.round(((deckCards.length - deckDue) / deckCards.length) * 100) : 0;
               return `
               <button type="button" data-open-deck="${escapeHtml(deck.id)}" class="tap-card w-full text-right rounded-2xl border ${c.surface} p-4 space-y-3">
@@ -2128,7 +2170,7 @@
 
     function renderProgress(c) {
       const totalCards = state.cards.length;
-      const mastered = state.cards.filter(x => !x.due).length;
+      const mastered = state.cards.filter(x => !isCardDue(x)).length;
       const pct = totalCards ? Math.round((mastered / totalCards) * 100) : 0;
       const maxVal = Math.max(10, ...state.weeklyActivity.map(w => w.count));
 
@@ -2305,7 +2347,7 @@
       if (homeRev) homeRev.addEventListener('click', () => {
         state.activeDeckFilter = 'all';
         state.reviewMode = 'flashcards';
-        if (!state.cards.some(x => x.due)) state.cards.forEach(x => { x.due = true; });
+        if (!state.cards.some(isCardDue)) state.cards.forEach(x => { x.due = true; x.dueAt = 0; });
         state.activeTab = 'review';
         render();
       });
@@ -2871,16 +2913,13 @@
           const dueCards = getDueCards();
           const current = dueCards[0];
           if (!current) return;
-          if (rating === 'hard') {
-            state.cards = state.cards.filter(x => x.id !== current.id);
-            state.cards.push(current);
-            showToast('ستظهر البطاقة مرة أخرى قريباً');
-          } else {
-            current.due = false;
-            state.reviewedToday += 1;
-            state.weeklyActivity[state.weeklyActivity.length - 1].count += 1;
-            showToast(rating === 'easy' ? 'ممتاز! تم تثبيت الحفظ ✓' : 'أحسنت! تمت الجدولة');
-          }
+          const intervals = { hard: 10 * 60 * 1000, good: 2 * 86400000, easy: 7 * 86400000 };
+          current.interval = intervals[rating];
+          current.dueAt = Date.now() + current.interval;
+          current.due = false;
+          state.reviewedToday += 1;
+          state.weeklyActivity[state.weeklyActivity.length - 1].count += 1;
+          showToast(rating === 'hard' ? 'ستظهر البطاقة بعد 10 دقائق' : rating === 'easy' ? 'ممتاز! ستظهر بعد أسبوع ✓' : 'أحسنت! ستظهر بعد يومين');
           state.flipped = false;
           saveState();
           render();
@@ -2889,7 +2928,7 @@
 
       const resetDueBtn = document.getElementById('resetDueBtn');
       if (resetDueBtn) resetDueBtn.addEventListener('click', () => {
-        state.cards.forEach(x => { if (state.activeDeckFilter === 'all' || x.deckId === state.activeDeckFilter) x.due = true; });
+        state.cards.forEach(x => { if (state.activeDeckFilter === 'all' || x.deckId === state.activeDeckFilter) { x.due = true; x.dueAt = 0; } });
         state.flipped = false;
         saveState();
         render();
@@ -2985,7 +3024,7 @@
       const reviewMistakesBtn = document.getElementById('reviewMistakesBtn');
       if (reviewMistakesBtn) reviewMistakesBtn.addEventListener('click', () => {
         const ids = new Set(state.quizMistakes.map(m => m.id));
-        state.cards.forEach(x => { if (ids.has(x.id)) x.due = true; });
+        state.cards.forEach(x => { if (ids.has(x.id)) { x.due = true; x.dueAt = 0; } });
         state.reviewMode = 'flashcards';
         state.flipped = false;
         saveState();
@@ -3084,7 +3123,12 @@
 
       const exportBtn = document.getElementById('exportBackupBtn');
       if (exportBtn) {
-        exportBtn.addEventListener('click', () => {
+        exportBtn.addEventListener('click', async () => {
+          const passphrase = window.prompt('اكتب كلمة مرور لتشفير النسخة الاحتياطية (8 أحرف أو أكثر):');
+          if (!passphrase || passphrase.length < 8) {
+            showToast('لم يتم التصدير: كلمة المرور يجب أن تكون 8 أحرف أو أكثر');
+            return;
+          }
           const safeExport = {
             appName: state.appName,
             books: state.books,
@@ -3093,16 +3137,21 @@
             dailyGoal: state.dailyGoal,
             exportedAt: new Date().toISOString()
           };
-          const blob = new Blob([JSON.stringify(safeExport, null, 2)], { type: 'application/json' });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = 'murajaati_backup.json';
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
-          showToast('تم تحميل ملف النسخة الاحتياطية بنجاح ✓');
+          try {
+            const encrypted = await encryptBackup(safeExport, passphrase);
+            const blob = new Blob([encrypted], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'murajaati_backup_encrypted.json';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showToast('تم تحميل نسخة احتياطية مشفرة بنجاح ✓');
+          } catch (err) {
+            showToast('تعذر تشفير النسخة الاحتياطية على هذا المتصفح');
+          }
         });
       }
 
@@ -3112,10 +3161,16 @@
           const file = e.target.files && e.target.files[0];
           if (!file) return;
           const reader = new FileReader();
-          reader.onload = ev => {
+          reader.onload = async ev => {
             try {
               if (file.size > 5 * 1024 * 1024) throw new Error('Backup too large');
-              const data = sanitizeImportedBackup(JSON.parse(String(ev.target.result || '{}')));
+              let parsed = JSON.parse(String(ev.target.result || '{}'));
+              if (parsed && parsed.encrypted) {
+                const passphrase = window.prompt('اكتب كلمة مرور النسخة الاحتياطية:');
+                if (!passphrase) throw new Error('Password required');
+                parsed = await decryptBackup(parsed, passphrase);
+              }
+              const data = sanitizeImportedBackup(parsed);
               if (data.books.length) state.books = data.books;
               if (data.cards.length) state.cards = data.cards;
               if (data.decks.length) state.decks = data.decks;
@@ -3153,7 +3208,7 @@
       document.getElementById('topStreakNum').textContent = `${state.streakDays} أيام`;
       document.getElementById('quickThemeIcon').setAttribute('data-lucide', state.theme === 'dark' ? 'sun' : 'moon');
 
-      const dueCount = state.cards.filter(x => x.due).length;
+      const dueCount = state.cards.filter(isCardDue).length;
       const sideBadge = document.getElementById('sidebarDueBadge');
       const mobBadge = document.getElementById('mobDueBadge');
       sideBadge.classList.toggle('hidden', dueCount === 0);
