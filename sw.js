@@ -3,7 +3,7 @@ const APP_SHELL = [
   './', './index.html', './manifest.json', './icon-192.png', './icon-512.png',
   './quran-data.json', './curriculum-iraq.json', './vendor/tailwindcss.js', './vendor/lucide.min.js',
   './vendor/pdf.min.js', './vendor/pdf.worker.min.js',
-  './curriculum/grade4/reading-arabic-grade4.pdf'
+  './curriculum/grade4/reading-arabic-grade4.pdf', './curriculum/grade4/reading-arabic-grade4.txt'
 ];
 
 self.addEventListener('install', event => {

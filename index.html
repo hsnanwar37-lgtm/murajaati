@@ -833,10 +833,25 @@
       grade: 'الرابع الابتدائي',
       subject: 'القراءة'
     };
+    const BUNDLED_GRADE4_READING_TEXT = {
+      id: 'iraq_grade4_reading_arabic_text',
+      name: 'القراءة العربية — نص قارئ الأطفال',
+      size: '134 KB',
+      type: 'text',
+      pages: 148,
+      sourceUrl: './curriculum/grade4/reading-arabic-grade4.txt',
+      bundled: true,
+      grade: 'الرابع الابتدائي',
+      subject: 'القراءة',
+      content: ''
+    };
 
     function ensureBundledCurriculumContent() {
       if (!state.files.some(f => f.id === BUNDLED_GRADE4_READING.id)) {
         state.files.push({ ...BUNDLED_GRADE4_READING });
+      }
+      if (!state.files.some(f => f.id === BUNDLED_GRADE4_READING_TEXT.id)) {
+        state.files.push({ ...BUNDLED_GRADE4_READING_TEXT });
       }
       const seedCards = [
         ['grade4_reading_title', 'ما عنوان الكتاب المدمج في منهج الرابع الابتدائي؟', 'القراءة العربية للصف الرابع الابتدائي.'],
@@ -854,6 +869,21 @@
     }
 
     ensureBundledCurriculumContent();
+
+    async function hydrateBundledReadingText() {
+      const file = state.files.find(f => f.id === BUNDLED_GRADE4_READING_TEXT.id);
+      if (!file || (file.content && file.content.trim().length > 10)) return;
+      try {
+        const response = await fetch(BUNDLED_GRADE4_READING_TEXT.sourceUrl);
+        if (!response.ok) throw new Error('text asset unavailable');
+        file.content = await response.text();
+        saveState();
+        if (state.activeTab === 'library' && state.librarySection === 'files') render();
+      } catch (e) {
+        // يبقى الكتاب متاحاً كـPDF حتى لو تعذر تحميل النص في هذه اللحظة.
+      }
+    }
+    hydrateBundledReadingText();
     let toastTimer = null;
 
     function showToast(msg) {
@@ -3115,7 +3145,7 @@
         openFileInKidsBtn.addEventListener('click', () => {
           const file = state.files.find(f => f.id === state.selectedFileId) || state.files[0];
           if (!file || !file.content) return;
-          const rawPages = file.content.split(/--- صفحة \d+ ---/).map(p => p.trim()).filter(Boolean);
+          const rawPages = file.content.split(/(?:---|—)\s*صفحة\s+[^—\n]+(?:---|—)/).map(p => p.trim()).filter(Boolean);
           const pages = rawPages.length ? rawPages : file.content.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
           const cleanTitle = file.name.replace(/\.(pdf|txt|md)$/i, '');
           const id = 'kids_file_' + file.id;

@@ -31,8 +31,9 @@
           "subject": "القراءة",
           "title": "القراءة العربية للصف الرابع الابتدائي",
           "asset": "./curriculum/grade4/reading-arabic-grade4.pdf",
+          "textAsset": "./curriculum/grade4/reading-arabic-grade4.txt",
           "pages": 148,
-          "status": "bundled"
+          "status": "bundled-and-readable"
         }
       ]
     }
