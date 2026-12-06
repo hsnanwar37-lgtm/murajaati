@@ -1883,6 +1883,10 @@
                         <i data-lucide="volume-2" class="w-4 h-4"></i>
                         <span>استمع للدرس</span>
                       </button>
+                      <button type="button" id="openBookInKidsBtn" class="px-3 py-1.5 text-xs font-bold text-white bg-amber-500 hover:bg-amber-600 rounded-xl transition flex items-center gap-1.5">
+                        <i data-lucide="baby" class="w-4 h-4"></i>
+                        <span>قارئ الأطفال</span>
+                      </button>
                       <button type="button" id="convertBookToCardsBtn" class="px-3 py-1.5 text-xs font-bold text-white accent-bg rounded-xl transition flex items-center gap-1.5">
                       <i data-lucide="layers" class="w-4 h-4"></i>
                         <span>استخراج بطاقات مراجعة</span>
@@ -2830,6 +2834,28 @@
         speakBookBtn.addEventListener('click', () => {
           const book = state.books.find(b => b.id === state.selectedBookId) || state.books[0];
           if (book) speakArabicLong(book.content);
+        });
+      }
+
+      const openBookInKidsBtn = document.getElementById('openBookInKidsBtn');
+      if (openBookInKidsBtn) {
+        openBookInKidsBtn.addEventListener('click', () => {
+          const book = state.books.find(b => b.id === state.selectedBookId) || state.books[0];
+          if (!book || !book.content) return;
+          const pages = book.content.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
+          const id = 'kids_book_' + book.id;
+          const existing = state.kidsStories.find(story => story.id === id);
+          if (!existing) {
+            state.kidsStories.unshift({ id, title: book.title, emoji: '📚', pages: pages.slice(0, 60) });
+          } else {
+            existing.pages = pages.slice(0, 60);
+          }
+          state.selectedKidsStoryId = id;
+          state.kidsPageIdx = 0;
+          state.librarySection = 'kids';
+          saveState();
+          render();
+          showToast(`تم فتح «${book.title}» في قارئ الأطفال ✓`);
         });
       }
 
